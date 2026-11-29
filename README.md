@@ -104,6 +104,7 @@ Work top to bottom. "Next run" = the next `/jobs` or `/jobs --skip-ingest`.
 | Never this company again | Status → `low_fit` | Add the name to `data/profile/ignore_companies.yaml` with a comment why. Its other open rows become `ignore` at the next run |
 | Never this kind of job (e.g. a title word) | Status → `low_fit` | Add the word to `block:` in `data/profile/filter.yaml`. Matches title + start of description, so use words that only appear in titles |
 | Posting is gone / expired | Status → `closed` | Nothing (the next run also closes rows older than 60 days) |
+| Found a job yourself (LinkedIn, company site) | Add a row with Source `manual` | Nothing: the same company + role from a job board is not inserted, and an open board row that is already there becomes `closed` ("duplicate of ...") at the next run |
 | Scores keep being wrong in the same way | Change the status by hand | Tell Claude the pattern ("rates X too high") so the rubric in `.claude/skills/jobs/SKILL.md` or `phd.yaml` gets fixed |
 
 Example: Notion shows "Account Manager Simulation – Score 7". Not for me → set `low_fit`; and if
@@ -224,7 +225,7 @@ Tip: one Notion view per step (`needs_final_review`, `needs_review`, `ready_to_s
 | `needs_final_review` | CV + letter ready for me | AI |
 | `ready_to_submit` → `submitted` → … | My manual steps | me |
 | `rejected` | Company rejected me | me |
-| `closed` / `ignore` | Posting expired / company on ignore list | `close_stale` / me |
+| `closed` / `ignore` | Posting expired or duplicate of another row / company on ignore list | `close_stale` / me |
 
 # 5. How the agent improves
 

@@ -105,12 +105,14 @@ class NotionRepo:
             props[name] = build(value)
         self.client.pages.update(page_id=page_id, properties=props)
 
-    def _query_all(self, filter: dict, limit: Optional[int] = None,
+    def _query_all(self, filter: Optional[dict], limit: Optional[int] = None,
                    sorts: Optional[list[dict]] = None) -> list[dict]:
         results: list[dict] = []
         start_cursor = None
         while True:
-            kwargs = dict(data_source_id=self.data_source_id, filter=filter, page_size=100)
+            kwargs = dict(data_source_id=self.data_source_id, page_size=100)
+            if filter:
+                kwargs["filter"] = filter
             if sorts:
                 kwargs["sorts"] = sorts
             if start_cursor:
@@ -122,6 +124,10 @@ class NotionRepo:
             if not res.get("has_more"):
                 return results
             start_cursor = res.get("next_cursor")
+
+    def query_all(self) -> list[dict]:
+        """Every row, any status (duplicate checks)."""
+        return self._query_all(None)
 
     def query_by_status(self, status: Status, limit: Optional[int] = None) -> list[dict]:
         return self._query_all({"property": "Status", "select": {"equals": status}}, limit)

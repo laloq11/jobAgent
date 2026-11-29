@@ -38,7 +38,7 @@ Report per-adapter inserted / filtered counts from the log lines.
 ```
 python3 -m jobs_agent.scripts.close_stale --confirm
 ```
-Sets rows whose posting is gone or older than 60 days to `closed`, and rows whose company is on `data/profile/ignore_companies.yaml` to `ignore`, so they are not scored or drafted. Report the closed and ignored counts.
+Sets rows whose posting is gone or older than 60 days to `closed`, open rows that duplicate another row (same company + role, e.g. a job I added by hand; todo "duplicate of ...") to `closed`, and rows whose company is on `data/profile/ignore_companies.yaml` to `ignore`, so they are not scored or drafted. Report the closed, duplicate and ignored counts (`close=` / `close_duplicate=` / `ignore=` in its last log line).
 
 ## 2. Score
 ```
@@ -80,7 +80,7 @@ For each row: set `--status drafting`, then follow the `cv-tailoring` skill in *
 ## 4. Final report
 Write the report as Markdown to `logs/run_report.md` with the Write tool, **overwriting** the previous one (one file only, never one per run). Show the same text in chat. Contents:
 - Table: score | status | company | role | drafts folder | open questions.
-- One line: counts ingested / closed / ignored / scored (approved_draft / needs_review / low_fit) / drafted, and how many `approved_draft` rows remain for the next run.
+- One line: counts ingested / closed / duplicates closed / ignored / scored (approved_draft / needs_review / low_fit) / drafted, and how many `approved_draft` rows remain for the next run.
 - With `--phd-search`: one line with the web search result (postings found, usage estimate, or why it was skipped) and how many passed the `websearch` check in step 0b (its `verified` / dropped log line), plus the leads to check by hand.
 - A short explanation: why the top rows scored as they did, what each draft emphasises and its main gaps, and anything I need to decide.
 Keep bullet lists flat (no nested bullets): the email renderer flattens them.

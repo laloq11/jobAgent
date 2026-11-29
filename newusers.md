@@ -165,10 +165,17 @@ Edit the copies; the examples are only the starting point.
     5xx / 429, at most 1 request per second per host.
 - **Cross-source dedup** — besides the URL, `data/seen.db` stores a key of
   normalised company + role (`core/dedup.py::posting_key`: lowercase, no
-  accents / punctuation / gender tags like `(m/w/d)`). A posting whose key is
-  already there, or was accepted earlier in the same run, is counted as
-  `skipped_dup`. Roles made only of generic words ("PhD Position (m/f/d)")
-  and `watch` rows get no key.
+  accents / punctuation / gender tags like `(m/w/d)`, no trailing legal form
+  like GmbH / AG / Inc). A posting whose key is already there, on any row in
+  Notion (rows added by hand included), or was accepted earlier in the same
+  run, is counted as `skipped_dup`. Roles made only of generic words
+  ("PhD Position (m/f/d)") and `watch` rows get no key.
+- **Duplicate rows** — when two Notion rows already share a key (e.g. a board
+  row came in before you added the same job by hand), `close_stale` keeps the
+  one furthest along in the status flow (ties: `manual`, then the older one)
+  and sets the other open rows to `closed` with todo "duplicate of ...".
+  Rows further along than `approved_draft` are never changed
+  (`pipeline/duplicates.py`).
 - **Tests** — offline, `python3 -m pytest -q` (`jobs_agent/tests/`, fixtures in
   `jobs_agent/tests/fixtures/`, HTTP via `httpx.MockTransport`).
 

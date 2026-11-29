@@ -17,6 +17,7 @@ from jobs_agent.adapters.nadigest import NaDigestAdapter
 from jobs_agent.adapters.jobsacuk import JobsAcUkAdapter
 from jobs_agent.adapters.websearch import WebsearchAdapter
 from jobs_agent.pipeline.filter_cheap import check as cheap_check, ignored_company
+from jobs_agent.pipeline.duplicates import keys_in_notion
 
 log = get_logger("pipeline.ingest")
 
@@ -78,10 +79,13 @@ def run_ingest(adapter_names: list[str] | None = None, dry_run: bool = False) ->
     filter_cfg = load_filter()
     ignore = load_ignored_companies()
     adapters = load_adapters(adapter_names, dry_run)
+    # company+role keys of every Notion row, also rows added by hand (seen.db only
+    # knows rows this pipeline inserted).
+    notion_keys = keys_in_notion(repo.query_all())
     log.info(
         f"adapters: {[a.name for a in adapters]} | dry_run={dry_run} | "
         f"filter: allow={len(filter_cfg.allow)} block={len(filter_cfg.block)} "
-        f"ignore_companies={len(ignore)}"
+        f"ignore_companies={len(ignore)} | notion_keys={len(notion_keys)}"
     )
 
     results: dict[str, dict] = {}
@@ -130,11 +134,14 @@ def run_ingest(adapter_names: list[str] | None = None, dry_run: bool = False) ->
                 skipped_local += 1
                 continue
 
-            # Same company + role from another source (or another search) = duplicate.
+            # Same company + role from another source (or another search, or a row
+            # added by hand in Notion) = duplicate.
             # Watch rows reuse one role string per page, so they are never keyed.
             key = posting_key(p.company, p.role) if p.source != "watch" else None
-            if key and (key in run_keys or dedup.key_seen_as(key)):
-                log.debug(f"duplicate ({key}): {url}")
+            notion_row = notion_keys.find(key)
+            if key and (key in run_keys or notion_row or dedup.key_seen_as(key)):
+                where = f"Notion row {notion_row}" if notion_row else "seen"
+                log.debug(f"duplicate of {where} ({key}): {url}")
                 skipped_dup += 1
                 continue
 

@@ -21,9 +21,13 @@ class FakeAdapter:
 
 
 class FakeRepo:
-    def __init__(self, existing=()):
+    def __init__(self, existing=(), rows=()):
         self.existing = set(existing)
+        self.rows = list(rows)  # Notion rows already there (query_all)
         self.inserted: list[JobPosting] = []
+
+    def query_all(self) -> list[dict]:
+        return self.rows
 
     def exists_by_url(self, url: str) -> bool:
         return url in self.existing
@@ -41,10 +45,11 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setattr(ingest, "load_ignored_companies", lambda: [])
     monkeypatch.setattr(ingest, "DESCRIPTIONS_DIR", tmp_path / "descriptions")
 
-    def _run(postings, dry_run, existing=(), more_adapters=()):
+    def _run(postings, dry_run, existing=(), more_adapters=(), notion_rows=()):
         """postings go to adapter "fake"; more_adapters = [(name, postings), ...] run after it.
+        notion_rows = Notion pages already in the database (any source, e.g. manual).
         Returns (counts of "fake" or a dict of all counts when more_adapters, repo, seen)."""
-        repo = FakeRepo(existing)
+        repo = FakeRepo(existing, notion_rows)
         adapters = [FakeAdapter(postings)]
         for name, ps in more_adapters:
             a = FakeAdapter(ps)
@@ -144,3 +149,23 @@ def test_websearch_rows_skip_allow_list_but_not_block_list(run):
     counts, _, _ = run(ps, dry_run=True)
     assert counts["inserted"] == 1      # websearch row without an allow hit passes
     assert counts["filtered"] == 2      # block hit (websearch) and no_signal (rss)
+
+
+def test_posting_key_drops_legal_forms():
+    k = posting_key("acme", "Simulation Engineer")
+    assert posting_key("ACME GmbH", "Simulation Engineer (m/w/d)") == k
+    assert posting_key("ACME GmbH & Co. KG", "Simulation Engineer") == k
+    assert posting_key("Acme, Inc.", "simulation engineer") == k
+    assert posting_key("Acme Forschung e.V.", "Simulation Engineer") == "acme forschung|simulation engineer"
+    assert posting_key("AG", "Simulation Engineer") == "ag|simulation engineer"  # never emptied
+
+
+def test_row_added_by_hand_blocks_board_posting(run, notion_page):
+    """A row typed into Notion (other URL, not in seen.db) stops the same job from a board."""
+    manual = notion_page("p-manual", "acme", "CFD simulation engineer", "submitted", "manual")
+    same = _posting("https://board.example/9", "CFD Simulation Engineer (m/w/d)", "ACME GmbH")
+    other = _posting("https://board.example/10", "CFD Software Engineer", "ACME GmbH")
+    for dry in (True, False):
+        counts, repo, _ = run([same, other], dry_run=dry, notion_rows=[manual])
+        assert counts["skipped_dup"] == 1 and counts["inserted"] == 1
+    assert [p.role for p in repo.inserted] == ["CFD Software Engineer"]

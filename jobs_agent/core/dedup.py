@@ -4,11 +4,16 @@ Two keys, both in data/seen.db:
 - seen_urls: the posting URL (per source).
 - seen_keys: normalised company + role (see posting_key), so the same PhD
   posted on EURAXESS, FindAPhD, CFD Online and jobs.ac.uk is inserted once.
+The same key is also computed for every row already in Notion, rows added by
+hand included (pipeline/duplicates.py). There the role must match exactly but
+the company only loosely (same_company), since hand-typed names are short or
+misspelt.
 """
 import re
 import sqlite3
 import time
 import unicodedata
+from difflib import SequenceMatcher
 from pathlib import Path
 
 DB_PATH = Path("data/seen.db")
@@ -45,12 +50,51 @@ def normalise(text: str) -> str:
     return " ".join(t.split())
 
 
+# Legal-form words at the end of a company name, dropped from the key so that
+# "ACME GmbH" from a job board and a hand-typed "acme" match.
+_LEGAL_FORMS = {
+    "gmbh", "mbh", "ag", "se", "kg", "kgaa", "co", "ug", "ev", "inc", "ltd", "llc", "plc",
+    "corp", "corporation", "limited", "sa", "sas", "sarl", "bv", "nv", "ab", "as", "oy",
+    "srl", "spa", "sl",
+}
+
+
+def normalise_company(name: str) -> str:
+    """normalise() without trailing legal-form words (GmbH, AG, SE, Inc, e.V., ...)."""
+    words = normalise(name).split()
+    if words[-2:] == ["e", "v"]:  # e.V.
+        words[-2:] = ["ev"]
+    while len(words) > 1 and words[-1] in _LEGAL_FORMS:
+        words.pop()
+    return " ".join(words)
+
+
 def posting_key(company: str, role: str) -> str | None:
     """Cross-source dedup key, or None when company or role is too generic."""
-    c, r = normalise(company), normalise(role)
+    c, r = normalise_company(company), normalise(role)
     if not c or not r or not (set(r.split()) - _GENERIC):
         return None
     return f"{c}|{r}"
+
+
+def split_key(key: str) -> tuple[str, str]:
+    """posting_key -> (company, role). normalise() leaves no '|' in either part."""
+    company, role = key.split("|", 1)
+    return company, role
+
+
+def same_company(a: str, b: str) -> bool:
+    """Two normalise_company() names for the same employer, as a hand-typed
+    Notion row and a job board write it: equal, one the leading words of the
+    other ("infineon" / "infineon technologies"), or a near-identical spelling
+    ("infineon tehcnologies"). "siemens energy" / "siemens healthineers" differ."""
+    if a == b:
+        return True
+    wa, wb = a.split(), b.split()
+    n = min(len(wa), len(wb))
+    if n and wa[:n] == wb[:n]:
+        return True
+    return SequenceMatcher(None, a, b).ratio() >= 0.9
 
 
 class SeenUrls:
