@@ -13,7 +13,7 @@ Every folder under `data/applications/` is a source, at any depth; folder names 
 | Folder | Weight |
 |---|---|
 | `data/applications/00_drafts/` | only drafts I moved to `ready_to_submit` or later; skip otherwise |
-| applications whose files are from the last ~6 months | highest: closest to my current profile |
+| applications whose files are from the last ~1 month | highest: closest to my current profile |
 | older applications | lower: older profile |
 
 If `data/info/application_folders.md` exists, it overrides this table: one line per folder, `<folder>/  high|low  (comment)`.
