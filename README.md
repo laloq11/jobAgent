@@ -156,6 +156,10 @@ Keep the posting text out of Notion: every scoring run would send it to Claude a
 1. **Text file** (preferred): save the posting as `data/manual/<company>_<role>.txt`, e.g.
    `data/manual/acme_thermal-design-engineer.txt`. Free text; paste the page as it is, and keep the
    **posting link** in it (best on the first line). No Notion row needed.
+   Keep the name short: company 1–2 words, role up to 3 words, lowercase, `-` between words,
+   `_` between company and role. The full job title belongs in the text (first line after the link),
+   which is also what the matching reads. Names the pipeline creates follow the same rule
+   (max 15 + 25 characters, legal forms like GmbH dropped).
 2. **Notion row**: add a row with Source `manual` and paste the text into **Notes**.
 
 At the next `/jobs` (step 0a, or by hand: `python3 -m jobs_agent.scripts.manual_sync --confirm`):

@@ -8,7 +8,8 @@ read it (pipeline/ingest.py: description_path).
    matched to a Notion row by link, else by file name <company>_<role>.txt (or the first
    short line as role), with the same company / role comparison as the duplicate check.
    No match → a new `manual` row (needs a link in the text; Notion rows need a url).
-2. A `manual` row whose Notes hold text: the text moves to data/manual/<company>_<role>.txt.
+2. A `manual` row whose Notes hold text: the text moves to data/manual/<company>_<role>.txt,
+   a short name (file_name: company max 2 words, role max 3 words).
 
 Files already linked are re-copied to data/descriptions/ when you edit them.
 Only `manual` rows get their Notes replaced; other rows keep their key=value Notes and
@@ -19,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from jobs_agent.core.dedup import normalise, posting_key
+from jobs_agent.core.dedup import normalise, normalise_company, posting_key
 from jobs_agent.core.logging import get_logger
 from jobs_agent.core.models import JobPosting
 from jobs_agent.pipeline import ingest
@@ -52,8 +53,22 @@ def first_url(text: str) -> str | None:
     return m.group(0).rstrip(".,;") if m else None
 
 
-def slug(text: str) -> str:
-    return normalise(text).replace(" ", "-")[:40].strip("-") or "job"
+def _short(words: list[str], max_words: int, max_chars: int) -> str:
+    """Hyphen-joined first words, cut at a word boundary to max_chars."""
+    out = []
+    for w in words[:max_words]:
+        if out and len("-".join(out + [w])) > max_chars:
+            break
+        out.append(w[:max_chars])
+    return "-".join(out)
+
+
+def file_name(company: str, role: str) -> str:
+    """Short file name <company>_<role>.txt: company max 2 words / 15 chars (legal forms
+    like GmbH dropped), role max 3 words / 25 chars. E.g. acme_thermal-design-engineer.txt"""
+    c = _short(normalise_company(company).split(), 2, 15) or "company"
+    r = _short(normalise(role).split(), 3, 25) or "job"
+    return f"{c}_{r}.txt"
 
 
 def company_from_url(url: str) -> str:
@@ -194,7 +209,7 @@ def sync(repo, pages: list[dict], manual_dir: Path = MANUAL_DIR, confirm: bool =
         if (page["id"] in handled or _p(page, "Source") != "manual"
                 or not notes.strip() or _MARKER_RE.search(notes)):
             continue
-        path = _unique(manual_dir, f"{slug(_p(page, 'Company'))}_{slug(_p(page, 'Role'))}.txt", taken)
+        path = _unique(manual_dir, file_name(_p(page, "Company"), _p(page, "Role")), taken)
         taken.add(str(path))
         url = _p(page, "url")
         text = f"{url}\n{notes}\n" if url and url not in notes else f"{notes}\n"

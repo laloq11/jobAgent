@@ -103,7 +103,7 @@ def test_moves_long_notes_of_manual_row_into_file(dirs):
             page("b1", "Gamma", "Engineer", source="adzuna", notes="created=2026-11-01 | id=1")]
     repo = FakeRepo()
     res = manual.sync(repo, rows, dirs, confirm=True)
-    target = dirs / "beta-gmbh_cfd-engineer.txt"
+    target = dirs / "beta_cfd-engineer.txt"
     assert res.moved == [f"Beta GmbH — CFD Engineer → {target.name}"]
     assert target.read_text() == "https://beta.example/jobs/9\nWe are looking for a CFD engineer ...\n"
     assert repo.updates == [("m2", {"notes": f"located on {target}"})]      # board row untouched
@@ -128,3 +128,13 @@ def test_dry_run_writes_nothing(dirs):
     assert not repo.updates and not repo.inserts
     assert sorted(p.name for p in dirs.iterdir()) == [f.name]
     assert not ingest.DESCRIPTIONS_DIR.exists()
+
+
+def test_file_name_is_short():
+    assert manual.file_name("ACME Thermal Solutions International GmbH",
+                            "Senior Principal Thermal Design Engineer for Data Center Cooling (m/f/d)") \
+        == "acme-thermal_senior-principal-thermal.txt"
+    assert manual.file_name("Beta GmbH", "CFD Engineer") == "beta_cfd-engineer.txt"
+    assert manual.file_name("", "") == "company_job.txt"
+    for company, role in [("X" * 40, "Y" * 60), ("a b c d", "e f g h i")]:
+        assert len(manual.file_name(company, role)) <= 15 + 1 + 25 + 4
