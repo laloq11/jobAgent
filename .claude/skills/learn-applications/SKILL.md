@@ -9,14 +9,14 @@ disable-model-invocation: true
 Goal: future drafts follow what I actually did in past applications, without reading ~100 `.tex` files every run.
 
 ## Sources and weight
-Every folder under `data/applications/` is a source. Weight by recency and track:
+Every folder under `data/applications/` is a source, at any depth; folder names do not matter (I move folders around). Weight by recency (file date of the `.tex` files) and track:
 | Folder | Weight |
 |---|---|
 | `data/applications/00_drafts/` | only drafts I moved to `ready_to_submit` or later; skip otherwise |
-| folders from the last ~6 months | highest: closest to my current profile |
-| older folders | lower: older profile |
+| applications whose files are from the last ~6 months | highest: closest to my current profile |
+| older applications | lower: older profile |
 
-If `data/info/application_folders.md` exists, it overrides this table (my own folder → weight list).
+If `data/info/application_folders.md` exists, it overrides this table: one line per folder, `<folder>/  high|low  (comment)`.
 PhD-type postings count as Track B wherever they are.
 
 No outcome weighting: interviews are not tracked here.
