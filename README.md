@@ -10,7 +10,7 @@ No LLM API calls in Python: scoring and drafting run inside Claude Code (your Cl
 
 **Who this is for**: you already use Claude Code (paid plan), your CV is in LaTeX, and you have a Notion account. Job sources focus on Germany / EU / UK, and the example keywords are tuned for engineering and simulation roles; other countries or fields need your own searches and keywords.
 
-Contents: [0. Setup](#0-setup) · [Privacy](#privacy) · [Where applications live](#where-applications-live) · [1. Every session](#1-every-session) ·
+Contents: [0. Setup](#0-setup) · [Privacy](#privacy) · [Industry or PhD](#industry-or-phd-track-a--b) · [Where applications live](#where-applications-live) · [1. Every session](#1-every-session) ·
 [2. After a run](#2-after-a-run-case-by-case) · [3. Iterating on the CV](#3-iterating-on-the-cv-with-claude-code) ·
 [4. Writing the letter](#4-writing-the-letter) · [5. Cheat sheet](#5-cheat-sheet) · [6. How the agent improves](#6-how-the-agent-improves)
 
@@ -69,6 +69,23 @@ config, URL cache, posting texts. `.githooks/pre-commit` (enabled by `init_user`
 stages anything under `data/` or `logs/`, a `.env`, a PDF / Word / image / `.db` file, or an added line
 containing a string from `data/private_patterns.txt`. `git commit --no-verify` skips the hook, so
 don't use it here.
+
+# Industry or PhD (Track A / B)
+
+Every posting is one of two tracks, defined in `data/info/me_ai_master.md` §0:
+
+| | Track A — Industry | Track B — PhD / academia |
+|---|---|---|
+| When | everything else | the posting says PhD, doctoral, Promotion, or research assistant at a university chair / institute (unclear → Claude asks) |
+| Scored against | `me_ai_master.md` | `data/profile/phd.yaml` (topics, contract, location) |
+| CV template | `data/info/cv_industry.tex` | `data/info/cv_academic.tex` |
+| Letter | cover letter, about the company and role | motivation letter, about the group and its research |
+
+Only applying to industry? Delete Track B in §0 and ignore `phd.yaml`.
+
+Two more terms from `me_ai_master.md` used below: **role families** (§3) are your own 2–3 kinds of job
+(e.g. software, thermal / CFD, research), used for scoring and for what the CV puts first; the
+**headline** options (§13) are the one-line positioning at the top of the CV.
 
 # Where applications live
 
