@@ -3,10 +3,16 @@
 Run:  python3 -m jobs_agent.scripts.setup_check
 Checks: data/profile + data/info files, pdflatex/pdfinfo, Notion access, and that the
 database properties match what core/notion_repo.py writes (names and types).
+Warns about pipeline commands used in .claude/skills/*/SKILL.md that no allow / ask rule in
+.claude/settings.json or .claude/settings.local.json covers (Claude Code would ask every time).
 Exit code 0 only if nothing is missing.
 """
+import json
+import re
 import shutil
 import sys
+from fnmatch import fnmatchcase
+from pathlib import Path
 from typing import get_args
 
 from jobs_agent.scripts.init_user import INFO_FILES, PROFILE_DIR, INFO_DIR, PROFILE_EXAMPLES
@@ -25,6 +31,43 @@ def check_files() -> None:
             problems.append(f"missing {path} (run init_user)")
         elif "<Your Name>" in path.read_text(errors="ignore"):
             warnings.append(f"{path} still has template placeholders")
+
+
+SKILLS_DIR = Path(".claude/skills")
+SETTINGS_FILES = [Path(".claude/settings.json"), Path(".claude/settings.local.json")]
+_SKILL_COMMAND = re.compile(r"python3 -m jobs_agent\.scripts\.[a-z_]+|bash jobs_agent/scripts/[a-z_]+\.sh")
+
+
+def skill_commands(skills_dir: Path = SKILLS_DIR) -> dict[str, set[str]]:
+    """Pipeline commands named in each skill: command -> skill names."""
+    found: dict[str, set[str]] = {}
+    for skill in sorted(skills_dir.glob("*/SKILL.md")):
+        for cmd in _SKILL_COMMAND.findall(skill.read_text(errors="ignore")):
+            found.setdefault(cmd, set()).add(skill.parent.name)
+    return found
+
+
+def bash_rules(settings_files: list[Path] = SETTINGS_FILES) -> list[str]:
+    """Bash(...) specifiers from the allow and ask lists, as fnmatch patterns."""
+    patterns = []
+    for path in settings_files:
+        if not path.exists():
+            continue
+        perms = json.loads(path.read_text()).get("permissions", {})
+        for rule in perms.get("allow", []) + perms.get("ask", []):
+            m = re.fullmatch(r"Bash\((.*)\)", rule)
+            if m:
+                spec = m.group(1)
+                patterns.append(spec[:-2] + "*" if spec.endswith(":*") else spec)
+    return patterns
+
+
+def check_permissions(skills_dir: Path = SKILLS_DIR, settings_files: list[Path] = SETTINGS_FILES) -> None:
+    patterns = bash_rules(settings_files)
+    for cmd, skills in sorted(skill_commands(skills_dir).items()):
+        if not any(fnmatchcase(cmd, p) or fnmatchcase(cmd + " ", p) for p in patterns):
+            warnings.append(f"permissions: '{cmd}' (skill {', '.join(sorted(skills))}) has no allow / ask "
+                            f"rule in .claude/settings.json → Claude Code asks every time (README → Permission prompts)")
 
 
 def check_tools() -> None:
@@ -67,6 +110,7 @@ def check_notion() -> None:
 def main() -> None:
     check_files()
     check_tools()
+    check_permissions()
     check_notion()
     for w in warnings:
         print(f"WARN  {w}")

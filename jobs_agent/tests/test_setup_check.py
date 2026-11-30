@@ -44,3 +44,23 @@ def test_missing_and_wrong_type(monkeypatch):
     problems, _ = _run(monkeypatch, props)
     assert any("'Notes' missing" in p for p in problems)
     assert any("'Fit Score' is rich_text, expected number" in p for p in problems)
+
+
+def _skill(root, name, text):
+    d = root / "skills" / name
+    d.mkdir(parents=True)
+    (d / "SKILL.md").write_text(text)
+
+
+def test_permissions_warns_only_for_uncovered_commands(tmp_path, monkeypatch):
+    _skill(tmp_path, "jobs", "python3 -m jobs_agent.scripts.pending x\npython3 -m jobs_agent.scripts.close_stale --confirm\n"
+                             "bash jobs_agent/scripts/phd_websearch.sh\n")
+    _skill(tmp_path, "learn", "python3 -m jobs_agent.scripts.cl_paragraphs > out\n")
+    settings = tmp_path / "settings.json"
+    settings.write_text('{"permissions": {"allow": ["Bash(python3 -m jobs_agent.scripts.pending:*)", '
+                        '"Bash(python3 -m jobs_agent.scripts.close_stale *)"], '
+                        '"ask": ["Bash(bash jobs_agent/scripts/phd_websearch.sh:*)"]}}')
+    monkeypatch.setattr(setup_check, "warnings", [])
+    setup_check.check_permissions(tmp_path / "skills", [settings, tmp_path / "missing.local.json"])
+    assert len(setup_check.warnings) == 1
+    assert "cl_paragraphs" in setup_check.warnings[0] and "learn" in setup_check.warnings[0]

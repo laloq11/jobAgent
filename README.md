@@ -53,7 +53,7 @@ pre-commit hook. Then fill in:
 | `data/info/cv_industry.tex`, `cv_academic.tex`, `letter_template.tex` | Your CV and letter layouts (fictional examples to replace) |
 | `data/profile/*.yaml` | What to search for: keywords, locations, companies, feeds ([settings](#settings)) |
 
-Check everything (files, LaTeX, Notion access and column types):
+Check everything (files, LaTeX, Notion access and column types, and skill commands without a [permission rule](#permission-prompts)):
 ```bash
 python3 -m jobs_agent.scripts.setup_check
 ```
@@ -311,6 +311,31 @@ Claude plan: no per-token bill, but they count against your plan's usage limits.
 - Expensive, so on purpose not part of a normal run: `/jobs --phd-search` (at most once per 7 days,
   cap in `websearch.yaml`) and `/learn-applications` (monthly, reads every past application).
 - Never set a limit to `0`: use `--no-drafts` to skip drafting.
+
+## Permission prompts
+
+Claude Code asks before it runs a command or writes a file, unless a rule allows it
+([docs](https://code.claude.com/docs/en/permissions)). Reading files never asks. The rules for this repo are
+in `.claude/settings.json` and are meant to let a normal run go through without stopping, while
+everything about you stays protected:
+
+| Without asking | Always asks |
+|---|---|
+| CV, letter skeleton, brief, `/cl-polish` versions in `data/applications/00_drafts/` | `data/info/me_ai_master.md` (explicit `ask` rule) |
+| Notion rows (`update_row`), ingest, scoring, `close_stale`, the email | your templates in `data/info/`, your search settings in `data/profile/` |
+| `logs/run_report.md`, build files, `application_patterns.md`, `cl_paragraph_bank.md` | your own folders in `data/applications/` |
+| | the PhD web search (`/jobs --phd-search`): one click before it spends usage |
+| | git, anything outside the repo; reading `.env` is blocked |
+
+- Your own extra rules go into `.claude/settings.local.json` (only for you, not committed;
+  [settings docs](https://code.claude.com/docs/en/settings)). Rules from all files are combined; `deny`
+  is checked first, then `ask`, then `allow`, so a personal `allow` cannot undo a shared `ask`.
+- A Bash rule allows the command, not where its output goes (`cmd > file` also needs a write rule),
+  and `a && b` runs without asking only if both parts are allowed.
+- Leave the permission mode at its default. `acceptEdits` would let Claude write every file,
+  including your profile and templates.
+- `setup_check` warns about pipeline commands in `.claude/skills/` that no rule covers (it does not
+  check file writes): run it after adding or changing a skill.
 
 ## Settings
 
