@@ -3,7 +3,7 @@
 Run once after cloning:  python3 -m jobs_agent.scripts.init_user
   data/profile/*.yaml     <- jobs_agent/profile_examples/   (your search config)
   data/info/*             <- jobs_agent/info_templates/     (your profile + CV/letter templates)
-  data/applications/00_drafts/, logs/, data/private_patterns.txt
+  data/applications/00_drafts/, data/manual/, data/info/build/, logs/, data/private_patterns.txt
 Also enables the privacy pre-commit hook (git config core.hooksPath .githooks).
 Then edit data/info/me_ai_master.md and data/profile/*.yaml, and run setup_check.
 """
@@ -32,7 +32,7 @@ def copy_missing(src_dir: Path, dst_dir: Path, names: list[str]) -> None:
 def main() -> None:
     copy_missing(PROFILE_EXAMPLES, PROFILE_DIR, sorted(p.name for p in PROFILE_EXAMPLES.glob("*.yaml")))
     copy_missing(INFO_TEMPLATES, INFO_DIR, INFO_FILES)
-    for d in (Path("data/applications/00_drafts"), Path("logs")):
+    for d in (Path("data/applications/00_drafts"), Path("data/manual"), Path("data/info/build"), Path("logs")):
         d.mkdir(parents=True, exist_ok=True)
     patterns = Path("data/private_patterns.txt")
     if not patterns.exists():

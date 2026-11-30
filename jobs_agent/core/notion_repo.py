@@ -89,7 +89,7 @@ class NotionRepo:
 
     def update_fields(self, page_id: str, **fields) -> None:
         """Update a subset of row fields. Keys: fit_score, summary, deadline,
-        status, cv_path, cover_letter_path, todo."""
+        status, cv_path, cover_letter_path, todo, notes."""
         builders = {
             "fit_score": ("Fit Score", _number),
             "summary": ("Summary", _rich_text),
@@ -98,6 +98,7 @@ class NotionRepo:
             "cv_path": ("cv_path", _rich_text),
             "cover_letter_path": ("cover_letter_path", _rich_text),
             "todo": ("todo", _rich_text),
+            "notes": ("Notes", _rich_text),
         }
         props = {}
         for key, value in fields.items():

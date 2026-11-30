@@ -146,8 +146,29 @@ Work top to bottom. "Next run" = the next `/jobs` or `/jobs --skip-ingest`.
 | Never this company again | Status → `low_fit` | Add the name to `data/profile/ignore_companies.yaml` with a comment why. Its other open rows become `ignore` at the next run |
 | Never this kind of job (e.g. a title word) | Status → `low_fit` | Add the word to `block:` in `data/profile/filter.yaml`. Matches title + start of description, so use words that only appear in titles |
 | Posting is gone / expired | Status → `closed` | Nothing (the next run also closes rows older than 60 days) |
-| Found a job yourself (LinkedIn, company site) | Add a row with Source `manual` | Nothing: the same company + role from a job board is not inserted, and an open board row that is already there becomes `closed` ("duplicate of ...") at the next run |
+| Found a job yourself (LinkedIn, company site) | Nothing, or a row with Source `manual` | Save the posting as a text file in `data/manual/`, or paste it into the row's Notes → see "A job you found yourself" below |
 | Scores keep being wrong in the same way | Change the status by hand | Tell Claude the pattern ("rates X too high") so the rubric in `.claude/skills/jobs/SKILL.md` or `phd.yaml` gets fixed |
+
+### A job you found yourself
+
+Keep the posting text out of Notion: every scoring run would send it to Claude again. Two ways, same result:
+
+1. **Text file** (preferred): save the posting as `data/manual/<company>_<role>.txt`, e.g.
+   `data/manual/acme_thermal-design-engineer.txt`. Free text; paste the page as it is, and keep the
+   **posting link** in it (best on the first line). No Notion row needed.
+2. **Notion row**: add a row with Source `manual` and paste the text into **Notes**.
+
+At the next `/jobs` (step 0a, or by hand: `python3 -m jobs_agent.scripts.manual_sync --confirm`):
+- a file is matched to its Notion row by the link, else by company + role from the file name; with no
+  match a new `manual` row is created from it (company from the file name or the link, role from the
+  first short line, location from the next one);
+- Notes of a `manual` row are moved into a new file `data/manual/<company>_<role>.txt`;
+- the row's Notes then says `located on data/manual/<file>.txt`, and the text is copied to
+  `data/descriptions/` so scoring and drafting read it like any other posting;
+- edit the file later → the next run picks up the new text.
+
+The run report lists files it could not link (no link and no `<company>_<role>` name): fix the file
+and run again. The same company + role from a job board is not inserted twice (duplicate check).
 
 Example: Notion shows "Account Manager Simulation – Score 7". Not for you → set `low_fit`; and if
 these keep coming, add `Account Manager` to `block:` in `filter.yaml`.
@@ -273,6 +294,7 @@ The paragraph bank gets better over time: letters written this way carry `% writ
 | Container | `python3 -m jobs_agent.scripts.run_ingest --adapters greenhouse --dry-run` | Test one source |
 | Container | `python3 -m jobs_agent.scripts.run_ingest` | Ingest only (no scoring), writes to Notion |
 | Container | `python3 -m jobs_agent.scripts.close_stale` | List expired / ignored rows (dry-run); `--confirm` writes |
+| Container | `python3 -m jobs_agent.scripts.manual_sync` | Show how `data/manual/` files and manual Notes would be linked (dry-run); `--confirm` writes (also step 0a of `/jobs`) |
 | Container | `python3 -m jobs_agent.scripts.pending unscored --limit 5` | See rows still waiting for a score |
 | Container | `python3 -m jobs_agent.scripts.run_notify --send-empty` | Send the digest email now (last 24 h) |
 | Container | `python3 -m jobs_agent.scripts.probe_greenhouse` / `probe_ashby` | Check which `companies.yaml` names have a job board |

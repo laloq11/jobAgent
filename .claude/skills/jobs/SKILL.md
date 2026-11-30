@@ -13,6 +13,12 @@ Read `data/profile/run.yaml` first for `score_threshold`, `review_threshold`, `m
 ## 0. Run start
 Record the start time: `date -u +%Y-%m-%dT%H:%M:%SZ` → `RUN_START`.
 
+## 0a. Jobs I found myself
+```
+python3 -m jobs_agent.scripts.manual_sync --confirm
+```
+Links `data/manual/*.txt` files and long Notes of `manual` rows to their Notion rows (rules: `jobs_agent/pipeline/manual.py`); the text ends up in `data/descriptions/`, so step 2 reads it like any posting. Report the `done |` counts, and put every `not linked:` line in the final report as something I must fix (usually: add the posting link to the file, or name it `<company>_<role>.txt`).
+
 ## 0b. PhD web search (only with `--phd-search`; uses subscription usage)
 Independent of the regular adapters: without `--phd-search`, do nothing from this step, and never run `phd_websearch.sh` or `--adapters websearch` on your own. Details: `jobs_agent/websearch/README.md`.
 ```

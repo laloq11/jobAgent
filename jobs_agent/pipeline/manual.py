@@ -1,0 +1,207 @@
+"""Jobs you found yourself: the posting text lives in a file in data/manual/, not in Notion.
+
+Two ways in, one result: Notion Notes says "located on data/manual/<file>.txt", and the
+full text is copied to data/descriptions/<page_id>.txt, where scoring and /cv-tailoring
+read it (pipeline/ingest.py: description_path).
+
+1. A .txt file in data/manual/ (free text; the posting link anywhere in it helps):
+   matched to a Notion row by link, else by file name <company>_<role>.txt (or the first
+   short line as role), with the same company / role comparison as the duplicate check.
+   No match → a new `manual` row (needs a link in the text; Notion rows need a url).
+2. A `manual` row whose Notes hold text: the text moves to data/manual/<company>_<role>.txt.
+
+Files already linked are re-copied to data/descriptions/ when you edit them.
+Only `manual` rows get their Notes replaced; other rows keep their key=value Notes and
+get the marker appended, because close_stale reads those values.
+"""
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from jobs_agent.core.dedup import normalise, posting_key
+from jobs_agent.core.logging import get_logger
+from jobs_agent.core.models import JobPosting
+from jobs_agent.pipeline import ingest
+from jobs_agent.pipeline.duplicates import NotionKeys
+from jobs_agent.pipeline.notify import _prop_text
+
+log = get_logger("pipeline.manual")
+
+MANUAL_DIR = Path("data/manual")
+MARKER = "located on "
+_MARKER_RE = re.compile(r"located on (\S+\.txt)")
+_URL_RE = re.compile(r"https?://[^\s<>\"')\]]+")
+_ATS_HOSTS = ("myworkdayjobs.com", "greenhouse.io", "lever.co", "ashbyhq.com",
+              "smartrecruiters.com", "personio.de", "personio.com", "recruitee.com", "workable.com")
+_HOST_SKIP = {"www", "jobs", "job", "careers", "career", "karriere", "apply", "boards", "job-boards", "en", "de"}
+
+
+def _p(page: dict, name: str) -> str:
+    return _prop_text(page.get("properties", {}).get(name))
+
+
+def norm_url(url: str) -> str:
+    """Host + path, lowercase host, no www, query, fragment or trailing slash."""
+    s = urlsplit(url.strip())
+    return f"{s.netloc.lower().removeprefix('www.')}{s.path.rstrip('/')}"
+
+
+def first_url(text: str) -> str | None:
+    m = _URL_RE.search(text)
+    return m.group(0).rstrip(".,;") if m else None
+
+
+def slug(text: str) -> str:
+    return normalise(text).replace(" ", "-")[:40].strip("-") or "job"
+
+
+def company_from_url(url: str) -> str:
+    """Employer from the link: subdomain for ATS hosts (acme.wd5.myworkdayjobs.com → acme),
+    first path part for board hosts (boards.greenhouse.io/acme → acme), else the domain."""
+    s = urlsplit(url)
+    host = s.netloc.lower().removeprefix("www.")
+    labels = host.split(".")
+    if host.endswith(_ATS_HOSTS):
+        if labels[0] not in _HOST_SKIP:
+            return labels[0]
+        path = [x for x in s.path.split("/") if x]
+        return path[0] if path else labels[0]
+    named = [x for x in labels[:-1] if x not in _HOST_SKIP]
+    return named[-1] if named else labels[0]
+
+
+@dataclass
+class ManualFile:
+    path: Path
+    text: str
+    url: str | None
+    company: str
+    roles: list[str]          # candidates: first short line, then the file-name role
+    location: str
+
+
+def parse_file(path: Path) -> ManualFile:
+    text = path.read_text(errors="ignore")
+    url = first_url(text)
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    content = [ln for ln in lines if not _URL_RE.fullmatch(ln)]
+    parts = path.stem.split("_")
+    company = parts[0].replace("-", " ") if len(parts) > 1 else (company_from_url(url) if url else "")
+    roles = []
+    if content and len(content[0]) <= 120:
+        roles.append(content[0])
+    if len(parts) > 1:
+        roles.append(" ".join(parts[1:]).replace("-", " "))
+    location = content[1] if len(content) > 1 and len(content[1]) <= 60 else ""
+    return ManualFile(path, text, url, company, roles, location)
+
+
+def match_row(mf: ManualFile, pages: list[dict], keys: NotionKeys) -> dict | None:
+    if mf.url:
+        wanted = norm_url(mf.url)
+        for page in pages:
+            if _p(page, "url") and norm_url(_p(page, "url")) == wanted:
+                return page
+    by_id = {page["id"]: page for page in pages}
+    for role in mf.roles:
+        page_id = keys.find(posting_key(mf.company, role))
+        if page_id:
+            return by_id.get(page_id)
+    return None
+
+
+@dataclass
+class SyncResult:
+    linked: list[str] = field(default_factory=list)
+    created: list[str] = field(default_factory=list)
+    moved: list[str] = field(default_factory=list)
+    refreshed: list[str] = field(default_factory=list)
+    unmatched: list[str] = field(default_factory=list)
+
+
+def _label(page: dict) -> str:
+    return f"{_p(page, 'Company')} — {_p(page, 'Role')}"
+
+
+def _unique(directory: Path, name: str, taken: set[str]) -> Path:
+    path, n = directory / name, 2
+    while path.exists() or str(path) in taken:
+        path = directory / f"{Path(name).stem}-{n}.txt"
+        n += 1
+    return path
+
+
+def sync(repo, pages: list[dict], manual_dir: Path = MANUAL_DIR, confirm: bool = False) -> SyncResult:
+    """One pass over files and Notion rows. Writes nothing unless confirm."""
+    res = SyncResult()
+    linked = {}                                        # file path (as in Notes) -> page
+    for page in pages:
+        m = _MARKER_RE.search(_p(page, "Notes"))
+        if m:
+            linked[m.group(1)] = page
+
+    # Linked files you edited since: copy the new text to data/descriptions/.
+    for rel, page in linked.items():
+        f = Path(rel)
+        if f.exists():
+            text = f.read_text(errors="ignore")
+            desc = ingest.description_path(page["id"])
+            if not desc.exists() or desc.read_text(errors="ignore") != text:
+                res.refreshed.append(f"{f.name} → {_label(page)}")
+                if confirm:
+                    ingest.save_description(page["id"], text)
+
+    # New files → link to a row, or create one.
+    handled: set[str] = set()
+    keys = NotionKeys(pages)
+    for f in sorted(manual_dir.glob("*.txt")) if manual_dir.exists() else []:
+        if str(f) in linked:
+            continue
+        mf = parse_file(f)
+        page = match_row(mf, pages, keys)
+        if page:
+            handled.add(page["id"])
+            notes = _p(page, "Notes")
+            text = mf.text
+            if _p(page, "Source") == "manual":
+                if notes.strip() and not _MARKER_RE.search(notes):
+                    text = f"{mf.text.rstrip()}\n\n--- Notes from Notion ---\n{notes}\n"
+                new_notes = MARKER + str(f)
+            else:
+                new_notes = f"{notes} | {MARKER}{f}" if notes.strip() else MARKER + str(f)
+            res.linked.append(f"{f.name} → {_label(page)}")
+            if confirm:
+                if text != mf.text:
+                    f.write_text(text)
+                repo.update_fields(page["id"], notes=new_notes)
+                ingest.save_description(page["id"], text)
+        elif mf.url and mf.company and mf.roles:
+            posting = JobPosting(role=mf.roles[0], company=mf.company, url=mf.url, source="manual",
+                                 location=mf.location, notes=MARKER + str(f), description=mf.text)
+            res.created.append(f"{f.name} → new row: {mf.company} — {mf.roles[0]}")
+            if confirm:
+                page_id = repo.insert(posting)
+                ingest.save_description(page_id, mf.text)
+        else:
+            missing = "link" if not mf.url else "company (name the file <company>_<role>.txt)"
+            res.unmatched.append(f"{f.name}: no matching Notion row, and no {missing} to create one")
+
+    # Manual rows with text in Notes → move it into a file.
+    taken = set(linked)
+    for page in pages:
+        notes = _p(page, "Notes")
+        if (page["id"] in handled or _p(page, "Source") != "manual"
+                or not notes.strip() or _MARKER_RE.search(notes)):
+            continue
+        path = _unique(manual_dir, f"{slug(_p(page, 'Company'))}_{slug(_p(page, 'Role'))}.txt", taken)
+        taken.add(str(path))
+        url = _p(page, "url")
+        text = f"{url}\n{notes}\n" if url and url not in notes else f"{notes}\n"
+        res.moved.append(f"{_label(page)} → {path.name}")
+        if confirm:
+            manual_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            repo.update_fields(page["id"], notes=MARKER + str(path))
+            ingest.save_description(page["id"], text)
+    return res
