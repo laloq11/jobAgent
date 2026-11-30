@@ -176,6 +176,13 @@ Edit the copies; the examples are only the starting point.
   and sets the other open rows to `closed` with todo "duplicate of ...".
   Rows further along than `approved_draft` are never changed
   (`pipeline/duplicates.py`).
+- **Letters** — written by the user, never by Claude. `cv-tailoring` writes
+  `cl_brief.md` (requirements, paragraph plan, the user's own past paragraphs
+  word for word, todo checklist) and an empty `cl_<slug>.tex` skeleton, and sets
+  `write_letter`. `/cl-polish` proofreads the user's text (errors + fit one page
+  only, every change listed, earlier versions in `versions/`) and sets
+  `needs_final_review`. Past paragraphs: `scripts/cl_paragraphs.py` →
+  `data/info/cl_paragraph_bank.md` (built by `/learn-applications`).
 - **Tests** — offline, `python3 -m pytest -q` (`jobs_agent/tests/`, fixtures in
   `jobs_agent/tests/fixtures/`, HTTP via `httpx.MockTransport`).
 

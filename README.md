@@ -2,16 +2,17 @@
 
 A job and PhD search pipeline for one person. Python fetches postings from public job APIs, filters
 and dedupes them and stores them in a Notion database. [Claude Code](https://code.claude.com/docs/en/overview)
-scores them against your profile and drafts a tailored one-page LaTeX CV and cover letter. You review,
-iterate and apply by hand. Nothing is submitted automatically and nothing runs on a timer.
+scores them against your profile, tailors a one-page LaTeX CV and prepares a plan for the cover letter.
+**You write the letter yourself**; Claude only proofreads it. You review and apply by hand. Nothing is
+submitted automatically and nothing runs on a timer.
 
 No LLM API calls in Python: scoring and drafting run inside Claude Code (your Claude subscription).
 
 **Who this is for**: you already use Claude Code (paid plan), your CV is in LaTeX, and you have a Notion account. Job sources focus on Germany / EU / UK, and the example keywords are tuned for engineering and simulation roles; other countries or fields need your own searches and keywords.
 
 Contents: [0. Setup](#0-setup) · [Privacy](#privacy) · [1. Every session](#1-every-session) ·
-[2. After a run](#2-after-a-run-case-by-case) · [3. Iterating on a draft](#3-iterating-on-a-draft-with-claude-code) ·
-[4. Cheat sheet](#4-cheat-sheet) · [5. How the agent improves](#5-how-the-agent-improves)
+[2. After a run](#2-after-a-run-case-by-case) · [3. Iterating on the CV](#3-iterating-on-the-cv-with-claude-code) ·
+[4. Writing the letter](#4-writing-the-letter) · [5. Cheat sheet](#5-cheat-sheet) · [6. How the agent improves](#6-how-the-agent-improves)
 
 Agent-facing reference (sources, adapters, Notion schema): [`newusers.md`](newusers.md).
 
@@ -77,17 +78,18 @@ don't use it here.
 | Container | `claude` | Start Claude Code in the repo |
 | Claude Code | `/jobs` | Full run: ingest → close expired → score → draft → report + email |
 | Claude Code | `/jobs --skip-ingest` | Same without fetching new postings (score + draft what is in Notion) |
-| Claude Code | `/jobs --no-drafts` | Ingest + score only, no CV / letter |
+| Claude Code | `/jobs --no-drafts` | Ingest + score only, no CV / letter brief |
+| Claude Code | `/cl-polish <draft folder>` | After I wrote the letter: light proofread + PDF (section 4) |
 | Claude Code | `/jobs --phd-search` | Also run the PhD web search (uses subscription usage, at most once per 7 days; guide: `jobs_agent/websearch/README.md`) |
 
 Then: read the email and go through Notion with section 2. The email has, top to bottom:
 1. **Run report** (Claude): what was checked, why the scores, what I need to decide.
-2. **My todos (whole pipeline)**: drafts to review, postings to decide, failed drafts, applications to send, applications without answer for 14+ days.
+2. **My todos (whole pipeline)**: letters to write, drafts to review, postings to decide, failed drafts, applications to send, applications without answer for 14+ days.
 3. **Backlog**: unscored rows left and how many more `/jobs` runs that takes; `approved_draft` rows waiting for a draft.
-4. **Missing files**: drafts in Notion whose CV / letter PDF is not on disk.
+4. **Missing files**: drafts in Notion whose CV PDF (or, after `/cl-polish`, letter PDF) is not on disk.
 5. **Jobs from this run**: table with posting and Notion links.
 
-The subject line sums it up: `N draft(s) to review · N to decide · N unscored left`.
+The subject line sums it up: `N letter(s) to write · N draft(s) to review · N to decide · N unscored left`.
 
 # 2. After a run: case by case
 
@@ -110,15 +112,23 @@ Work top to bottom. "Next run" = the next `/jobs` or `/jobs --skip-ingest`.
 Example: Notion shows "Account Manager Simulation – Score 7". Not for me → set `low_fit`; and if
 these keep coming, add `Account Manager` to `block:` in `filter.yaml`.
 
-### A draft exists (`needs_final_review`)
+### CV ready, letter to write (`write_letter`)
 
 | Case | In Notion | Then |
 |---|---|---|
-| Draft ready | — | Open `build/cv_*.pdf`, `build/cl_*.pdf` and `questions.md` in the folder from `cv_path` |
-| Something to change / questions to answer | — | Iterate with Claude Code → section 3 |
-| Happy with it | Status → `ready_to_submit` | — |
-| After reading it I don't want the job after all | Status → `low_fit` | The folder in `00_drafts/` can stay or be deleted |
+| CV + letter plan ready | — | Open the folder from `cv_path` (without `/build/...`): `build/cv_*.pdf`, `questions.md`, **`cl_brief.md`** |
+| CV needs changes / CV questions | — | Section 3 |
+| Write the letter | — | Section 4: follow the checklist at the end of `cl_brief.md`, write in `cl_*.tex`, then `/cl-polish <folder>` |
+| After reading the brief I don't want the job | Status → `low_fit` | The folder in `00_drafts/` can stay or be deleted |
 | `drafting` + `todo: draft failed …` | Read `todo` | Fix the reason, then status → `approved_draft` (retry next run) or `/cv-tailoring <Notion page id>` now |
+
+### CV + my proofread letter ready (`needs_final_review`)
+
+| Case | In Notion | Then |
+|---|---|---|
+| Ready | — | Open `build/cv_*.pdf` and `build/cl_*.pdf`; read Claude's before → after list from `/cl-polish` |
+| I changed the letter again | — | Run `/cl-polish <folder>` again (my version is saved each time) |
+| Happy with it | Status → `ready_to_submit` | — |
 
 ### After applying
 
@@ -130,26 +140,25 @@ these keep coming, add `Account Manager` to `block:` in `filter.yaml`.
 | Rejected | Status → `rejected` | Rejected several times by one company → `ignore_companies.yaml` |
 | No answer after 2–3 weeks | Status → `follow_up` | Send a short follow-up email myself |
 
-# 3. Iterating on a draft with Claude Code
+# 3. Iterating on the CV with Claude Code
 
-Start revise mode with the draft folder (the path is in Notion `cv_path`, without `/build/...`):
+The CV is tailored by Claude. Start revise mode with the draft folder (the path is in Notion `cv_path`, without `/build/...`):
 
 ```
 /cv-tailoring data/applications/00_drafts/2026-11-17_acme_simulation-engineer
 ```
 
 Claude lists the open questions from `questions.md`. Then ask for changes in plain words, one at a time,
-in the same session. Each change is applied, both PDFs are rebuilt and checked (1 page, no warnings),
+in the same session. Each change is applied, the CV PDF is rebuilt and checked (1 page, no warnings),
 and Claude says what changed. Examples:
 
 | Goal | What I type |
 |---|---|
 | Answer open questions | `Q1: yes, the test automation was mine. Q3: no publications.` |
-| Letter shorter / different focus | `Letter: shorten paragraph 2 to three sentences and lead with the thesis.` |
-| Change the opening | `Letter: rewrite the first sentence, less generic, name their simulation team.` |
 | Reorder CV content | `CV: put the thesis project first in Key Projects.` |
 | Different positioning | `CV: use the thermal / CFD-forward headline from §13.` |
-| Wrong track | `This is a PhD position: switch to the Track B template and write a motivation letter.` |
+| Wrong track | `This is a PhD position: switch to the Track B template and redo cl_brief.md as a motivation-letter brief.` |
+| Different letter plan | `cl_brief.md: plan P2 around the thesis instead of my first job.` (the plan only, never letter text) |
 | Too long | `CV: make it fit one page; drop the weakest bullet of my oldest job.` |
 | Keyword from the posting missing | `Mention the Python automation in my first job, it is in the posting.` |
 | New true fact about me | Claude proposes a line for `me_ai_master.md`; answer `yes` to add it, so future drafts use it |
@@ -159,9 +168,54 @@ chat), one page, and the fixed rules in `me_ai_master.md` §0.
 When it looks right: Notion status → `ready_to_submit`.
 
 New posting that is not in Notion (pasted description or URL): `/cv-tailoring` + paste it; Claude asks
-its questions first, then drafts.
+its questions first, then tailors the CV and writes the letter brief.
 
-# 4. Cheat sheet
+# 4. Writing the letter
+
+Claude never writes the letter. It prepares the plan, I write, Claude only proofreads. Why: the letter
+must read like me (AI-written letters are easy to spot and are often filtered), and I get better at it
+every time.
+
+**What Claude prepares** (in the draft folder, during `/jobs` or `/cv-tailoring`):
+- `cl_brief.md` — header facts (recipient, reference, deadline, language), the 3–4 things the posting asks
+  for (quoted), a plan per paragraph (goal, requirement it answers, my facts to use with a pointer into
+  `me_ai_master.md`, questions to ask myself, word budget), my own past paragraphs that fit (word for word,
+  from `data/info/cl_paragraph_bank.md`), the fixed wordings to respect, and **my todo checklist**.
+- `cl_<company>.tex` — the skeleton: header, recipient, subject, salutation and sign-off filled in; one
+  `% P1 — <goal>` block per paragraph with `WRITE HERE`.
+
+**My steps** (the same checklist is at the end of every `cl_brief.md`):
+1. Read the posting once (link at the top of the brief).
+2. Write each paragraph in `cl_<company>.tex`, replacing `WRITE HERE`. Use the plan; copy and adapt my past paragraphs if they fit.
+3. Answer the "ask yourself" questions in my own words.
+4. Check my facts against `me_ai_master.md` (fixed wordings are listed in the brief).
+5. Run `/cl-polish data/applications/00_drafts/<folder>`.
+6. Read the before → after table; undo what I don't want.
+7. Notion: `ready_to_submit` when CV + letter are fine.
+
+**What `/cl-polish` does:**
+- saves my version first in `versions/cl_<company>.<date-time>.tex` (every run, nothing is deleted);
+- fixes only spelling, grammar, punctuation, clearly wrong words, and small cuts if it runs over one page;
+- never adds sentences or claims, never reorders, never changes my tone;
+- **flags** (does not fix): facts not in `me_ai_master.md`, posting requirements I did not answer,
+  AI-sounding patterns in my text (with a local `humanizer` skill in `.claude/skills/humanizer/`, if you
+  have one; it is git-ignored), and a letter still too long;
+- shows every change as before → after, builds the PDF, and sets Notion to `needs_final_review`.
+
+Iterating, in the same session after `/cl-polish`:
+
+| Goal | What I type |
+|---|---|
+| Reject one correction | `Undo change 3.` |
+| Keep my wording | `Keep my original sentence in P2, only fix the comma.` |
+| I rewrote a paragraph | edit `cl_<company>.tex`, then `/cl-polish <folder>` again |
+| Too long | `Which paragraph should I shorten?` (Claude names it; I shorten it myself) |
+| A flag is wrong | `That fact is true — add it to me_ai_master.md §5.` (Claude asks before writing) |
+
+The paragraph bank gets better over time: letters written this way carry `% written-by: me`, and
+`/learn-applications` lists my own paragraphs first.
+
+# 5. Cheat sheet
 
 ## Commands (occasionally)
 
@@ -170,8 +224,10 @@ its questions first, then drafts.
 | Host | VS Code → `Dev Containers: Rebuild Container` | After any `.devcontainer/Dockerfile` or `requirements.txt` change |
 | Container | `python3 -m jobs_agent.scripts.setup_check` | Check files, LaTeX, Notion columns |
 | Container | `python3 -m pytest -q` | Offline tests |
-| Claude Code | `/cv-tailoring <Notion page id \| draft folder \| pasted posting>` | Draft one posting, or revise an existing draft |
-| Claude Code | `/learn-applications` | Learn from past applications → `application_patterns.md` + §15 questions (monthly) |
+| Claude Code | `/cv-tailoring <Notion page id \| draft folder \| pasted posting>` | CV + letter brief for one posting, or revise an existing CV |
+| Claude Code | `/cl-polish <draft folder>` | Light proofread of the letter I wrote + PDF |
+| Claude Code | `/learn-applications` | Learn from past applications → `application_patterns.md`, `cl_paragraph_bank.md` + §15 questions (monthly) |
+| Container | `python3 -m jobs_agent.scripts.cl_paragraphs` | List my past letter paragraphs word for word (input for the bank) |
 | Container | `python3 -m jobs_agent.scripts.run_ingest --dry-run` | Show what would be inserted, write nothing |
 | Container | `bash jobs_agent/scripts/phd_websearch.sh` | PhD web search by hand (`--force` ignores the 7-day guard); then `run_ingest --adapters websearch [--dry-run]` (a plain `run_ingest` never includes it) |
 | Container | `python3 -m jobs_agent.scripts.run_ingest --adapters greenhouse --dry-run` | Test one source |
@@ -189,11 +245,11 @@ its questions first, then drafts.
 | When | What |
 |---|---|
 | 2–3× per week | `/jobs`, then section 2 |
-| After the email | `needs_final_review` first, `Deadline` column first |
+| After the email | `write_letter` and `needs_final_review` first, `Deadline` column first |
 | Weekly | `submitted` rows older than 2–3 weeks → `follow_up` |
 | Monthly / after many new applications | `/learn-applications`, then answer the §15 questions in `me_ai_master.md` |
 
-Tip: one Notion view per step (`needs_final_review`, `needs_review`, `ready_to_submit`, `submitted`,
+Tip: one Notion view per step (`write_letter`, `needs_final_review`, `needs_review`, `ready_to_submit`, `submitted`,
 `follow_up`), sorted by `Deadline`, then `Fit Score`.
 
 ## Settings
@@ -222,12 +278,13 @@ Tip: one Notion view per step (`needs_final_review`, `needs_review`, `ready_to_s
 | `needs_review` | Score 5–6, I decide | AI |
 | `low_fit` | Score ≤ 4, or I dropped it | AI / me |
 | `drafting` | Draft started; if it stays there, `todo` says why it failed | AI |
-| `needs_final_review` | CV + letter ready for me | AI |
+| `write_letter` | CV ready, letter brief + skeleton ready: I write the letter | AI |
+| `needs_final_review` | CV + my proofread letter ready for a last check | `/cl-polish` |
 | `ready_to_submit` → `submitted` → … | My manual steps | me |
 | `rejected` | Company rejected me | me |
 | `closed` / `ignore` | Posting expired or duplicate of another row / company on ignore list | `close_stale` / me |
 
-# 5. How the agent improves
+# 6. How the agent improves
 
 Solid arrows: one `/jobs` run and my steps. Dotted arrows: where my feedback goes so the next run is better.
 
@@ -241,16 +298,19 @@ flowchart TD
         E -->|"≥ 7"| F["approved_draft"]
         E -->|"5–6"| G["needs_review"]
         E -->|"≤ 4"| H["low_fit"]
-        F --> I["Draft CV + CL<br/>cv-tailoring · build_pdf"]
-        I --> J["needs_final_review<br/>+ questions.md"]
+        F --> I["CV + letter brief<br/>cv-tailoring · build_pdf"]
+        I --> W["write_letter<br/>cl_brief.md + skeleton"]
         I -.->|"build failed"| K["drafting + todo"]
-        J --> M["Email digest"]
+        W --> M["Email digest"]
     end
 
     subgraph ME["Me"]
         G -->|"worth it"| F
         G -->|"no"| H
-        J --> N["Review + /cv-tailoring<br/>answer questions.md"]
+        W --> X["I write the letter"]
+        X --> Y["/cl-polish<br/>light fixes + PDF"]
+        Y --> J["needs_final_review"]
+        J --> N["Review CV + letter<br/>answer questions.md"]
         N --> O["ready_to_submit"]
         O --> P["Apply by hand → submitted"]
         P --> Q{"Company answer"}
@@ -266,11 +326,14 @@ flowchart TD
         L3["Scoring rubric<br/>/jobs skill · run.yaml"]
         L4["application_patterns.md"]
         L6["/learn-applications<br/>reads data/applications/"]
+        L7["cl_paragraph_bank.md<br/>my own paragraphs"]
     end
 
     N -.->|"my answers = new facts"| L1
     L6 -.-> L4
     L6 -.-> L5
+    L6 -.-> L7
+    L7 -.->|"past paragraphs"| I
     L5 -.->|"I say yes"| L1
     O -.->|"new applications"| L6
     H -.->|"recurring junk = block terms"| L2
@@ -283,7 +346,7 @@ flowchart TD
     L4 -.-> I
 ```
 
-Four loops: **facts** (answers and re-confirmed statements go into `me_ai_master.md`), **input quality** (block terms, ignored companies), **scoring** (my overrides fix the rubric), **style** (`/learn-applications` turns my past applications into `application_patterns.md`).
+Four loops: **facts** (answers and re-confirmed statements go into `me_ai_master.md`), **input quality** (block terms, ignored companies), **scoring** (my overrides fix the rubric), **style** (`/learn-applications` turns my past applications into `application_patterns.md` and my own letter paragraphs into `cl_paragraph_bank.md`).
 
 # License
 

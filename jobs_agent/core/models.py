@@ -9,7 +9,7 @@ Source = Literal[
 
 Status = Literal[
     "not_started", "needs_review", "rejected", "approved_draft", "drafting",
-    "needs_final_review", "ready_to_submit", "submitted",
+    "write_letter", "needs_final_review", "ready_to_submit", "submitted",
     "follow_up", "interview_scheduled", "closed", "ignore", "low_fit",
 ]
 

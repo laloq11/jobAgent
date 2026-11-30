@@ -39,6 +39,17 @@ Overwrite the whole file. Structure:
 - **Drift:** where older folders differ from recent ones (old framing that should not come back).
 This file is direction for style and emphasis only. It must not contain new facts about me.
 
+## 3b. Write `data/info/cl_paragraph_bank.md` (my past letter paragraphs)
+```
+python3 -m jobs_agent.scripts.cl_paragraphs > data/info/build/cl_paragraphs.jsonl
+```
+The script copies every body paragraph of my past letters word for word (file, date, `written_by_me`, text). Overwrite the bank with:
+- header: date, number of paragraphs, how many are `written-by: me`.
+- one section per slot: **Opening (why this position)**, **Evidence: main technical skill**, **Evidence: second skill / domain**, **Evidence: automation / tooling**, **Why this company / group**, **Why a PhD (Track B)**, **Closing**. Adapt the evidence slot names to my role families (§3 of `me_ai_master.md`).
+- per slot, the best 5–8 paragraphs: `written-by: me` first, then the highest-weight folders, then the rest. Each as a quote block with the text **copied exactly from the JSON `text` field** (never reworded, never merged), followed by `— <file> · <date> · written-by: me | older`.
+- skip paragraphs that contain a statement from §15 "Declined".
+The bank is read by `cv-tailoring` for the letter brief.
+
 ## 4. Update the re-confirm section of `me_ai_master.md`
 Replace (or create, at the very end of the file) exactly this section; never edit any other section:
 ```
@@ -55,4 +66,4 @@ Replace (or create, at the very end of the file) exactly this section; never edi
 Keep the existing "Declined" list as it is. List only statements that are not already covered by §0–§14 and not in "Declined". One line each, deduplicated.
 
 ## 5. Report
-Counts per folder, number of patterns written, number of statements in §15, and the 5 that appear most often (worth re-confirming first).
+Counts per folder, number of patterns written, paragraphs in the bank (and how many `written-by: me`), number of statements in §15, and the 5 that appear most often (worth re-confirming first).

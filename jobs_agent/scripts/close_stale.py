@@ -2,6 +2,8 @@
 Notion. Dry-run unless --confirm.
 
 Checked rows: status in not_started, needs_review, approved_draft.
+- `write_letter` rows (the user is writing the letter): only the expiry checks below,
+  so time is not spent on a posting that is gone. No ignore / duplicate rule.
 - Company on data/profile/ignore_companies.yaml: `ignore` (no web request).
 - Same company + role as another row (e.g. one added by hand), and that row is
   kept (pipeline/duplicates.py: furthest along, then `manual`, then older):
@@ -24,6 +26,8 @@ from jobs_agent.core.logging import get_logger
 from jobs_agent.core.notion_repo import NotionRepo
 from jobs_agent.core.profile_loader import IGNORE_COMPANIES_PATH, load_ignored_companies
 from jobs_agent.pipeline.duplicates import OPEN_STATUSES, describe, find_duplicates
+
+STALE_STATUSES = OPEN_STATUSES + ["write_letter"]
 from jobs_agent.pipeline.filter_cheap import ignored_company
 from jobs_agent.pipeline.notify import _prop_text
 
@@ -120,7 +124,7 @@ def main() -> None:
     ignore = load_ignored_companies()
     all_pages = repo.query_all()
     pages = [pg for pg in all_pages
-             if _prop_text(pg["properties"].get("Status")) in OPEN_STATUSES]
+             if _prop_text(pg["properties"].get("Status")) in STALE_STATUSES]
     duplicates = find_duplicates(all_pages)
     log.info(f"{len(pages)} open rows | max_age_days={args.max_age_days} | "
              f"ignore_companies={len(ignore)} | confirm={args.confirm}")
@@ -132,7 +136,8 @@ def main() -> None:
             p = page["properties"]
             company = _prop_text(p.get("Company"))
             label = f"{company} — {_prop_text(p.get('Role'))}"
-            entry = ignored_company(company, ignore)
+            letter = _prop_text(p.get("Status")) == "write_letter"
+            entry = None if letter else ignored_company(company, ignore)
             if entry:
                 ignored += 1
                 log.info(f"{'ignoring' if args.confirm else 'would ignore'} "

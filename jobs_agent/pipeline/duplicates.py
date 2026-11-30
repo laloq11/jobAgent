@@ -19,7 +19,7 @@ OPEN_STATUSES = ["not_started", "needs_review", "approved_draft"]
 # ignore) are never kept over a live row and never changed.
 _RANK = {
     "not_started": 0, "low_fit": 0, "needs_review": 1, "approved_draft": 2,
-    "drafting": 3, "needs_final_review": 3, "ready_to_submit": 4,
+    "drafting": 3, "write_letter": 3, "needs_final_review": 3, "ready_to_submit": 4,
     "submitted": 5, "follow_up": 5, "interview_scheduled": 5, "rejected": 5,
 }
 

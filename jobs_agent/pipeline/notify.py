@@ -56,8 +56,14 @@ def _row_summary(page: dict) -> dict:
 
 RUN_CONFIG_PATH = Path("data/profile/run.yaml")
 FOLLOW_UP_DAYS = 14
-OPEN_STATUSES = ["not_started", "approved_draft", "needs_review", "drafting",
+OPEN_STATUSES = ["not_started", "approved_draft", "needs_review", "drafting", "write_letter",
                  "needs_final_review", "ready_to_submit", "submitted", "follow_up"]
+# Files that must exist per status: while the user writes the letter only the CV is expected.
+EXPECTED_FILES = {
+    "write_letter": (("CV", "cv_path"),),
+    "needs_final_review": (("CV", "cv_path"), ("letter", "cover_letter_path")),
+    "ready_to_submit": (("CV", "cv_path"), ("letter", "cover_letter_path")),
+}
 
 
 def _date_start(prop: dict | None) -> date | None:
@@ -86,8 +92,8 @@ def pipeline_status(pages: list[dict], today: date | None = None) -> dict:
             applied = _date_start(p.get("Application Date"))
             if applied and (today - applied).days >= FOLLOW_UP_DAYS:
                 overdue += 1
-        if status in ("needs_final_review", "ready_to_submit"):
-            gone = [name for name, key in (("CV", "cv_path"), ("letter", "cover_letter_path"))
+        if status in EXPECTED_FILES:
+            gone = [name for name, key in EXPECTED_FILES[status]
                     if not (_prop_text(p.get(key)) and Path(_prop_text(p.get(key))).exists())]
             if gone:
                 missing.append(f"{_prop_text(p.get('Company'))} — {_prop_text(p.get('Role'))}: "
@@ -106,6 +112,8 @@ def status_markdown(st: dict, limits: dict) -> str:
     per_score = limits.get("max_score_per_run") or 15
     per_draft = limits.get("max_drafts_per_run") or 5
     todos = [
+        (c["write_letter"], "letter(s) to write → `write_letter`: follow `cl_brief.md`, "
+                            "then `/cl-polish` (README section 4)"),
         (c["needs_final_review"], "draft(s) to review → `needs_final_review` (README section 3)"),
         (c["needs_review"], "posting(s) to decide → `needs_review`: `approved_draft` or `low_fit`"),
         (c["drafting"], "failed draft(s) → `drafting`, reason in `todo`"),
@@ -214,7 +222,7 @@ def send(subject: str, html: str, text: str) -> None:
         s.send_message(msg)
 
 
-DEFAULT_STATUSES = ["needs_final_review", "needs_review", "approved_draft", "drafting"]
+DEFAULT_STATUSES = ["write_letter", "needs_final_review", "needs_review", "approved_draft", "drafting"]
 
 
 def run_notify(since: str | None = None, statuses: list[str] | None = None,
@@ -248,7 +256,8 @@ def run_notify(since: str | None = None, statuses: list[str] | None = None,
     st = pipeline_status(repo.query_by_statuses(OPEN_STATUSES))
     status = status_markdown(st, _run_limits())
     c = st["count"]
-    subject = (f"[job-agent] {c['needs_final_review']} draft(s) to review · "
+    subject = (f"[job-agent] {c['write_letter']} letter(s) to write · "
+               f"{c['needs_final_review']} draft(s) to review · "
                f"{c['needs_review']} to decide · {st['unscored']} unscored left")
     html, text = build_html(rows, report, status), build_text(rows, report, status)
     if preview:

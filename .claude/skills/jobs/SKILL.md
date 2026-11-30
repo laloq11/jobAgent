@@ -74,7 +74,7 @@ python3 -m jobs_agent.scripts.pending to_draft --limit <max_drafts_per_run>
 ```
 (This includes rows I set to `approved_draft` by hand in Notion. Rows come highest Fit Score first; draft them in that order.)
 For each row: set `--status drafting`, then follow the `cv-tailoring` skill in **batch mode**. After it finishes:
-- both PDFs `ok` → `--status needs_final_review --cv-path <folder>/build/cv_<slug>.pdf --cl-path <folder>/build/cl_<slug>.pdf --todo "<N> open questions: <folder>/questions.md"`
+- CV PDF `ok` → `--status write_letter --cv-path <folder>/build/cv_<slug>.pdf --todo "write letter: <folder>/cl_brief.md · <N> CV questions: <folder>/questions.md"`. The letter is written by me (brief + skeleton only, see `cv-tailoring`); `/cl-polish` later sets `needs_final_review`.
 - otherwise → leave `--status drafting` and set `--todo "draft failed: <what failed>"` (keep paths if the files exist). `drafting` rows are never picked up again automatically.
 
 ## 4. Final report
@@ -82,7 +82,7 @@ Write the report as Markdown to `logs/run_report.md` with the Write tool, **over
 - Table: score | status | company | role | drafts folder | open questions.
 - One line: counts ingested / closed / duplicates closed / ignored / scored (approved_draft / needs_review / low_fit) / drafted, and how many `approved_draft` rows remain for the next run.
 - With `--phd-search`: one line with the web search result (postings found, usage estimate, or why it was skipped) and how many passed the `websearch` check in step 0b (its `verified` / dropped log line), plus the leads to check by hand.
-- A short explanation: why the top rows scored as they did, what each draft emphasises and its main gaps, and anything I need to decide.
+- A short explanation: why the top rows scored as they did, what each CV emphasises and its main gaps, the letter paragraph plan from `cl_brief.md` in one line, and anything I need to decide.
 Keep bullet lists flat (no nested bullets): the email renderer flattens them.
 Do not add whole-pipeline counts (todos, backlog, missing files): `run_notify` computes them from Notion and adds them below the report.
 
