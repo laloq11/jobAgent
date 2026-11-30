@@ -6,11 +6,24 @@
       "Bash(python3 -m jobs_agent.scripts.update_row:*)",
       "Bash(python3 -m jobs_agent.scripts.build_pdf:*)",
       "Bash(python3 -m jobs_agent.scripts.run_notify:*)",
+      "Bash(python3 -m jobs_agent.scripts.close_stale:*)",
+      "Bash(python3 -m jobs_agent.scripts.cl_paragraphs:*)",
+      "Bash(md5sum:*)",
       "Bash(date -u:*)",
       "Read(data/**)",
       "Write(data/applications/00_drafts/**)",
       "Edit(data/applications/00_drafts/**)",
+      "Write(logs/run_report.md)",
+      "Write(data/info/build/**)",
+      "Edit(data/info/build/**)",
+      "Write(data/info/application_patterns.md)",
+      "Write(data/info/cl_paragraph_bank.md)",
       "WebFetch"
+    ],
+    "ask": [
+      "Edit(data/info/me_ai_master.md)",
+      "Write(data/info/me_ai_master.md)",
+      "Bash(bash jobs_agent/scripts/phd_websearch.sh:*)"
     ],
     "deny": ["Read(.env)"]
   }
