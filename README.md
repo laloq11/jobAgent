@@ -2,7 +2,7 @@
 
 A job and PhD search pipeline for one person. Python fetches postings from public job APIs, filters
 and dedupes them and stores them in a Notion database. [Claude Code](https://code.claude.com/docs/en/overview)
-scores them against your profile, tailors a one-page LaTeX CV and prepares a plan for the cover letter.
+scores them against your profile, tailors a two-page LaTeX CV and prepares a plan for the cover letter.
 **You write the letter yourself**; Claude only proofreads it. You review and apply by hand. Nothing is
 submitted automatically and nothing runs on a timer.
 
@@ -214,7 +214,7 @@ The CV is tailored by Claude. Start revise mode with the draft folder (the path 
 ```
 
 Claude lists the open questions from `questions.md`. Then ask for changes in plain words, one at a time,
-in the same session. Each change is applied, the CV PDF is rebuilt and checked (1 page, no warnings),
+in the same session. Each change is applied, the CV PDF is rebuilt and checked (2 pages, no Overfull boxes),
 and Claude says what changed. Examples:
 
 | Goal | What you type |
@@ -224,12 +224,12 @@ and Claude says what changed. Examples:
 | Different positioning | `CV: use the thermal / CFD-forward headline from §13.` |
 | Wrong track | `This is a PhD position: switch to the Track B template and redo cl_brief.md as a motivation-letter brief.` |
 | Different letter plan | `cl_brief.md: plan P2 around the thesis instead of my first job.` (the plan only, never letter text) |
-| Too long | `CV: make it fit one page; drop the weakest bullet of my oldest job.` |
+| Too long | `CV: make it fit two pages; drop the weakest bullet of my oldest job.` |
 | Keyword from the posting missing | `Mention the Python automation in my first job, it is in the posting.` |
 | New true fact about you | Claude proposes a line for `me_ai_master.md`; answer `yes` to add it, so future drafts use it |
 
 Rules that still apply: nothing invented (only `me_ai_master.md` §0–§14, or facts you confirm in the
-chat), one page, and the fixed rules in `me_ai_master.md` §0.
+chat), two pages, the CV structure of the template, and the fixed rules in `me_ai_master.md` §0.
 When it looks right: Notion status → `ready_to_submit`.
 
 New posting that is not in Notion (pasted description or URL): `/cv-tailoring` + paste it; Claude asks

@@ -33,7 +33,7 @@ Collect the notes in `data/info/build/learn_notes.md` (git-ignored scratch).
 ## 3. Write `data/info/application_patterns.md`
 Overwrite the whole file. Structure:
 - header: date, number of applications read per folder.
-- **Per track (A, B) and role family (1, 2, 3):** typical headline line, which projects / bullets lead, skills order, what is usually dropped to keep one page.
+- **Per track (A, B) and role family (1, 2, 3):** typical headline line, which projects / bullets lead, skills order, what is usually dropped to keep two pages.
 - **Letters:** typical opening, paragraph sequence, closing; phrasing that recurs in the strongest (most specific) letters.
 - **Reference examples:** 1–2 file paths per track × family, preferring the highest-weight folders.
 - **Drift:** where older folders differ from recent ones (old framing that should not come back).

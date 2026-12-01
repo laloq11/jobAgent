@@ -14,6 +14,8 @@ Decide the track before tailoring anything. Delete Track B if you only apply to 
 | Letter | cover letter, specific to company and role | motivation letter, specific to the group's research |
 | Role family (see §3) | <e.g. 1 or 2> | <e.g. 3> |
 
+<Optional: **Optional CV variant (Track A, <role type>):** `data/info/<file>.tex`. Used only when you ask for it for a job; otherwise the agent asks in `questions.md`.>
+
 ### Track detection
 - Track B if the posting says: PhD, doctoral, doctorate, Promotion, research assistant at a university chair or research institute.
 - Otherwise Track A.
@@ -23,22 +25,23 @@ Decide the track before tailoring anything. Delete Track B if you only apply to 
 - <e.g. If the posting says it is not eligible for visa sponsorship, stop and flag it.>
 
 ### Track A rules (industry)
-- <layout, which sections, how many bullets per job>
+- <layout (fixed, as in the template): which sections on page 1 and page 2; how many bullets per job>
 
 ### Track B rules (academia / PhD)
-- <layout, research-interests line, grades, teaching, references>
+- <layout (fixed, as in the template), research-interests line, grades, teaching, references>
 
 ### Shared rules (both tracks)
 - Never create experience, metrics, publications, or technologies. Ask instead.
 - Respect the scope limits in §7a. They are hard limits.
 - <fixed employment order, fixed wordings, header location>
-- One page. The build step (`build_pdf`) fails on Underfull / Overfull warnings.
+- Keep the template's structure (sections, order, layout, page break, design); tailor content only.
+- Two pages. The build step (`build_pdf`) fails on a different page count or on Overfull boxes (Underfull boxes are warnings only).
 
 ---
 
 ## 1. Purpose
 Master source for adapting my CV and cover / motivation letter to one posting.
-Keep everything truthful, one page, adapt emphasis, wording and ordering to the role.
+Keep everything truthful, two pages, adapt emphasis, wording and ordering to the role.
 
 ---
 
@@ -109,7 +112,7 @@ Scoring and drafting refer to these numbers.
 ---
 
 ## 9. Writing rules for the CV
-- Keep to one page unless I explicitly request otherwise.
+- Keep to two pages unless I explicitly request otherwise.
 - Results-oriented but truthful; concise bullets with strong verbs; no generic buzzwords.
 - Do not exaggerate experience beyond what is in this file.
 

@@ -1,6 +1,6 @@
 ---
 name: cv-tailoring
-description: Tailor my one-page LaTeX CV for one job posting and prepare the letter brief + empty letter skeleton (I write the letter myself), following data/info/me_ai_master.md. Use when /jobs drafts an application, or when I paste a job description or name a Notion row and ask to tailor.
+description: Tailor my two-page LaTeX CV for one job posting and prepare the letter brief + empty letter skeleton (I write the letter myself), following data/info/me_ai_master.md. Use when /jobs drafts an application, or when I paste a job description or name a Notion row and ask to tailor.
 argument-hint: "[Notion page_id | draft folder | pasted job description]"
 ---
 
@@ -10,9 +10,7 @@ The CV is written by you. **The letter is written by me**: you prepare the brief
 
 ## Sources (read all before writing)
 1. `data/info/me_ai_master.md` — the only source of facts about me. §0 decides the track and its rules. **§15 (statements from past applications, to re-confirm):** never use one without my yes. If one would clearly help, ask: "In <company> you wrote '<statement>'. Do you still stand with it?" — in batch mode as a line in `questions.md`; when called directly, ask me. If I answer yes, use it and move that line from §15 into the matching section (§4–§8); if no, move it to the "Declined" list at the end of §15. Never use or ask about a declined statement.
-2. CV template of the track:
-   - Track A (industry): `data/info/cv_industry.tex`
-   - Track B (academia / PhD): `data/info/cv_academic.tex`
+2. CV template of the track: the file named in the `CV template` row of the §0 table in `me_ai_master.md` (Track A or Track B). If §0 names an optional variant, use it only when I ask for it for this job (in the chat, the Notion Notes, or the manual posting file); if the posting looks like a fit for the variant and I did not say, use the default template and ask in `questions.md` (when called directly: ask me). If the named file does not exist, stop and tell me.
 3. Letter layout: `data/info/letter_template.tex`. Copy its preamble, header, recipient block, subject line and sign-off into the skeleton. Its body text is not a source.
 3b. `data/info/cl_paragraph_bank.md` (if it exists) — my past letter paragraphs by slot, word for word. Pick the 1–3 best per paragraph for the brief. If the bank does not exist, take paragraphs from the 1–2 reference letters for this track and role family in `application_patterns.md`; if that does not exist either, write "no bank yet — run /learn-applications" in that section.
 4. `data/info/application_patterns.md` (if it exists) — how I tailored past applications for the same track and role family: emphasis, ordering, headline, letter structure, reference examples. Use it as direction only, never as a source of facts.
@@ -26,7 +24,7 @@ Letter rule: never write letter prose — no sentences or paragraphs for me to u
 
 ## Output
 Folder: `data/applications/00_drafts/<YYYY-MM-DD>_<company-slug>_<role-slug>/` (lowercase, hyphens, max ~60 chars). Files:
-- `cv_<company-slug>.tex` — one page, adapted to the posting (emphasis, ordering, wording, skills order, headline line per §13).
+- `cv_<company-slug>.tex` — exactly two pages, adapted to the posting (emphasis, bullet order inside a section, wording, skills order, headline line per §13). Copy the template and change content only: keep its sections, their order, the layout, the `\newpage` and the design.
 - `cl_<company-slug>.tex` — **skeleton only**: preamble, header, recipient block, date, subject line, salutation and sign-off filled in (cover letter for Track A, motivation letter for Track B; posting language). First line after `\begin{document}`: `% written-by: me`. Body: one block per paragraph of the brief, each `% P<n> — <goal> (see cl_brief.md)` followed by a line `WRITE HERE`.
 - `cl_brief.md` — the letter plan, in this order:
   1. Header: company, role, recipient, reference number, deadline, letter language, track (cover / motivation letter), posting url.
@@ -47,9 +45,10 @@ PDFs are written by the build step to `build/` inside that folder. Only the CV i
 
 ## Build and check
 ```
-python3 -m jobs_agent.scripts.build_pdf <folder>/cv_<company-slug>.tex --pages 1
+python3 -m jobs_agent.scripts.build_pdf <folder>/cv_<company-slug>.tex --pages 2
 ```
-If `ok` is false: fix the LaTeX (shorten bullets, drop optional bullets, never remove required sections or employers) and rebuild. Max 3 attempts per file; if still failing, put the build output in `questions.md`.
+`ok` fails on compile errors, a page count other than 2, or Overfull boxes. Underfull boxes are listed as warnings and do not fail the build: leave them unless one comes from text you added (then rephrase it).
+If `ok` is false: fix the content (shorten bullets, drop optional bullets, never remove required sections or employers, never move the `\newpage` or change the layout, preamble or spacing to make it fit) and rebuild. 3 pages means page 1 or page 2 overflows. `page_starts` in the output gives the first line of each page: if page 2 starts with a page-1 section (e.g. the last Education entry) instead of the page-2 header, page 1 is too long; otherwise page 2 is. Shorten that page. Max 3 attempts per file; if still failing, put the build output in `questions.md`.
 
 ## Interaction mode
 - Called from `/jobs` (batch): never stop to ask. Draft with what the sources support and write all questions to `questions.md`. If the track is unclear (§0 "ask me"), pick the more likely track and put that doubt first in `questions.md`.

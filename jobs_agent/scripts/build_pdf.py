@@ -1,11 +1,15 @@
 """Compile a .tex file with pdflatex twice and check the result.
 
 Output goes to <tex dir>/build/.
-Checks: exit code, Overfull/Underfull boxes in the log, page count (pdfinfo).
+Fails on: compile errors, a page count other than --pages, Overfull boxes.
+Underfull boxes are reported as warnings and do not fail the build (wrapped skill rows
+and ragged columns produce them in otherwise correct layouts).
+On a wrong page count, "page_starts" lists the first line of each page, so you can see
+which page overflowed (e.g. page 2 starting with a page-1 section means page 1 is too long).
 data/info is added to TEXINPUTS so files there (e.g. a photo) resolve without copying.
 
 Usage:
-  python3 -m jobs_agent.scripts.build_pdf data/applications/00_drafts/<dir>/cv_x.tex --pages 1
+  python3 -m jobs_agent.scripts.build_pdf data/applications/00_drafts/<dir>/cv_x.tex --pages 2
 Prints one JSON line; exit code 0 only if all checks pass.
 """
 import argparse
@@ -32,10 +36,34 @@ def _page_count(pdf: Path) -> int:
     return int(m.group(1)) if m else -1
 
 
+def _page_starts(pdf: Path, pages: int) -> list[str]:
+    """First non-empty text line of each page (pdftotext)."""
+    starts = []
+    for p in range(1, pages + 1):
+        out = subprocess.run(["pdftotext", "-f", str(p), "-l", str(p), "-layout", str(pdf), "-"],
+                             capture_output=True, text=True).stdout
+        line = next((ln.strip() for ln in out.splitlines() if ln.strip()), "")
+        starts.append(re.sub(r"\s{2,}", "  ", line))
+    return starts
+
+
+def evaluate(rc: int, pdf_exists: bool, pages: int, log: str, required: int) -> dict:
+    """Pass/fail from the pdflatex exit code, page count and log text."""
+    result = {
+        "compiled": rc == 0 and pdf_exists,
+        "pages": pages if pdf_exists else 0,
+        "overfull": re.findall(r"^Overfull .*$", log, re.MULTILINE),
+        "underfull": re.findall(r"^Underfull .*$", log, re.MULTILINE),
+        "errors": re.findall(r"^! .*$", log, re.MULTILINE),
+    }
+    result["ok"] = result["compiled"] and result["pages"] == required and not result["overfull"]
+    return result
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("tex", type=Path)
-    ap.add_argument("--pages", type=int, default=1, help="required page count")
+    ap.add_argument("--pages", type=int, default=2, help="required page count (CV 2, letter 1)")
     args = ap.parse_args()
 
     tex = args.tex.resolve()
@@ -48,16 +76,10 @@ def main() -> None:
     log = log_file.read_text(errors="ignore") if log_file.exists() else ""
     pdf = build / f"{tex.stem}.pdf"
 
-    result = {
-        "pdf": str(pdf),
-        "compiled": rc == 0 and pdf.exists(),
-        "pages": _page_count(pdf) if pdf.exists() else 0,
-        "overfull": re.findall(r"^Overfull .*$", log, re.MULTILINE),
-        "underfull": re.findall(r"^Underfull .*$", log, re.MULTILINE),
-        "errors": re.findall(r"^! .*$", log, re.MULTILINE),
-    }
-    result["ok"] = (result["compiled"] and result["pages"] == args.pages
-                    and not result["overfull"] and not result["underfull"])
+    pages = _page_count(pdf) if pdf.exists() else 0
+    result = {"pdf": str(pdf), **evaluate(rc, pdf.exists(), pages, log, args.pages)}
+    if result["compiled"] and pages > 0 and pages != args.pages:
+        result["page_starts"] = _page_starts(pdf, pages)
     print(json.dumps(result, ensure_ascii=False))
     sys.exit(0 if result["ok"] else 1)
 

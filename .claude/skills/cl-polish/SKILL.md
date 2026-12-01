@@ -44,6 +44,7 @@ Keep the `% written-by: me` line and the `% P<n>` comments.
 ```
 python3 -m jobs_agent.scripts.build_pdf <folder>/cl_<slug>.tex --pages 1
 ```
+`ok` fails on compile errors, more than one page, or Overfull boxes. Underfull boxes are warnings only: mention them in the report, do not edit my text for them.
 
 ## 6. Report in chat
 - Table of **every** change: paragraph | before | after | why (spelling / grammar / wrong word / fit page). If more than ~10% of the words changed, say so first.
