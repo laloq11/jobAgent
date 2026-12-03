@@ -18,7 +18,10 @@ PROFILE_EXAMPLES = Path("jobs_agent/profile_examples")
 INFO_TEMPLATES = Path("jobs_agent/info_templates")
 PROFILE_DIR = Path("data/profile")
 INFO_DIR = paths.INFO_DIR
-INFO_FILES = ["me_ai_master.md", "cv_industry.tex", "cv_academic.tex", "letter_template.tex"]
+# Example CV per track; skipped for a track whose cv_template is set in data/profile/paths.yaml.
+EXAMPLE_CV = {"A": "cv_industry.tex", "B": "cv_academic.tex"}
+INFO_FILES = ["me_ai_master.md", "letter_template.tex"] + [
+    name for track, name in EXAMPLE_CV.items() if track not in paths.CV_TEMPLATES]
 
 
 def copy_missing(src_dir: Path, dst_dir: Path, names: list[str]) -> None:

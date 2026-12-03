@@ -15,6 +15,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import get_args
 
+from jobs_agent.core import paths
 from jobs_agent.scripts.init_user import INFO_FILES, PROFILE_DIR, INFO_DIR, PROFILE_EXAMPLES
 
 problems: list[str] = []
@@ -31,6 +32,9 @@ def check_files() -> None:
             problems.append(f"missing {path} (run init_user)")
         elif "<Your Name>" in path.read_text(errors="ignore"):
             warnings.append(f"{path} still has template placeholders")
+    for track, path in sorted(paths.CV_TEMPLATES.items()):
+        if not path.exists():
+            problems.append(f"missing {path} (cv_template {track} in {paths.PATHS_CONFIG})")
 
 
 SKILLS_DIR = Path(".claude/skills")

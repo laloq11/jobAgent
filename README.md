@@ -114,6 +114,13 @@ Every posting is one of two tracks, defined in `data/info/me_ai_master.md` §0:
 | CV template | `data/info/cv_industry.tex` | `data/info/cv_academic.tex` |
 | Letter | cover letter, about the company and role | motivation letter, about the group and its research |
 
+To use another file as a track's CV template, set it in `data/profile/paths.yaml`; it overrides the §0 row:
+```yaml
+cv_template:
+  A: data/info/my_cv_2026.tex   # path from the repo root
+  B: data/info/my_cv_phd.tex
+```
+
 Only applying to industry? Delete Track B in §0 and ignore `phd.yaml`.
 
 Two more terms from `me_ai_master.md` used below: **role families** (§3) are your own 2–3 kinds of job
