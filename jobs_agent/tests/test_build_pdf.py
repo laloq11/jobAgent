@@ -27,6 +27,11 @@ def test_wrong_page_count_fails():
     assert evaluate(0, True, 1, CLEAN, 1)["ok"]
 
 
+def test_pages_zero_skips_page_check():
+    assert evaluate(0, True, 3, CLEAN, 0)["ok"]
+    assert not evaluate(0, True, 3, CLEAN + OVERFULL, 0)["ok"]
+
+
 def test_compile_error_fails():
     r = evaluate(1, False, 0, "! Undefined control sequence.\n", 2)
     assert not r["ok"] and not r["compiled"] and r["pages"] == 0

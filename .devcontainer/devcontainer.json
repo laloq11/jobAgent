@@ -6,7 +6,18 @@
   },
   "customizations": {
     "vscode": {
-      "extensions": ["ms-python.python"]
+      "extensions": ["ms-python.python", "James-Yu.latex-workshop"],
+      // One TeX toolchain: the editor builds in the container with build_pdf, as the agent does
+      "settings": {
+        "latex-workshop.latex.recipes": [{ "name": "build_pdf", "tools": ["build_pdf"] }],
+        "latex-workshop.latex.tools": [{
+          "name": "build_pdf",
+          "command": "python3",
+          "args": ["-m", "jobs_agent.scripts.build_pdf", "%DOC_EXT%", "--pages", "0"],
+          "cwd": "%WORKSPACE_FOLDER%"
+        }],
+        "latex-workshop.latex.outDir": "%DIR%/build"
+      }
     }
   },
   // Host paths must exist before the first build (see README "Setup"):

@@ -10,6 +10,7 @@ The info folder (core/paths.py) is added to TEXINPUTS so files there (e.g. a pho
 
 Usage:
   python3 -m jobs_agent.scripts.build_pdf data/applications/00_drafts/<dir>/cv_x.tex --pages 2
+--pages 0 skips the page-count check (editor builds, .devcontainer/devcontainer.json).
 Prints one JSON line; exit code 0 only if all checks pass.
 """
 import argparse
@@ -58,14 +59,15 @@ def evaluate(rc: int, pdf_exists: bool, pages: int, log: str, required: int) -> 
         "underfull": re.findall(r"^Underfull .*$", log, re.MULTILINE),
         "errors": re.findall(r"^! .*$", log, re.MULTILINE),
     }
-    result["ok"] = result["compiled"] and result["pages"] == required and not result["overfull"]
+    pages_ok = required == 0 or result["pages"] == required
+    result["ok"] = result["compiled"] and pages_ok and not result["overfull"]
     return result
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("tex", type=Path)
-    ap.add_argument("--pages", type=int, default=2, help="required page count (CV 2, letter 1)")
+    ap.add_argument("--pages", type=int, default=2, help="required page count (CV 2, letter 1, 0 = no check)")
     args = ap.parse_args()
 
     tex = args.tex.resolve()
@@ -80,7 +82,7 @@ def main() -> None:
 
     pages = _page_count(pdf) if pdf.exists() else 0
     result = {"pdf": str(pdf), **evaluate(rc, pdf.exists(), pages, log, args.pages)}
-    if result["compiled"] and pages > 0 and pages != args.pages:
+    if result["compiled"] and pages > 0 and args.pages and pages != args.pages:
         result["page_starts"] = _page_starts(pdf, pages)
     print(json.dumps(result, ensure_ascii=False))
     sys.exit(0 if result["ok"] else 1)
