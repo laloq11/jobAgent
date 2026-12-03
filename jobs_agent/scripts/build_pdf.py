@@ -6,7 +6,7 @@ Underfull boxes are reported as warnings and do not fail the build (wrapped skil
 and ragged columns produce them in otherwise correct layouts).
 On a wrong page count, "page_starts" lists the first line of each page, so you can see
 which page overflowed (e.g. page 2 starting with a page-1 section means page 1 is too long).
-data/info is added to TEXINPUTS so files there (e.g. a photo) resolve without copying.
+The info folder (core/paths.py) is added to TEXINPUTS so files there (e.g. a photo) resolve without copying.
 
 Usage:
   python3 -m jobs_agent.scripts.build_pdf data/applications/00_drafts/<dir>/cv_x.tex --pages 2
@@ -20,7 +20,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-INFO_DIR = Path("data/info").resolve()
+from jobs_agent.core import paths
+
+INFO_DIR = paths.INFO_DIR.resolve()
 
 
 def _pdflatex(tex: Path, env: dict) -> int:

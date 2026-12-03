@@ -341,5 +341,9 @@ company-board API) the matching `probe_<vendor>.py` script.
   workspace. Never copy anything from `data/` into a tracked file, and never
   commit with `--no-verify`: the pre-commit hook (`.githooks/pre-commit`) is
   what keeps personal data out of the public repo.
+  `info/`, `applications/` and `seen.db` can live elsewhere: `personal_dir`
+  in `data/profile/paths.yaml` (`jobs_agent/core/paths.py`, default `data`),
+  e.g. a private submodule. Code takes these paths from `core/paths.py`;
+  skills write the folder as `<personal>`.
 - **No auto-submission, ever.** Don't add code that submits applications
   automatically, even if the infrastructure would make it easy.

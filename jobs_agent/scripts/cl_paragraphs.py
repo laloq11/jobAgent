@@ -19,7 +19,9 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path("data/applications")
+from jobs_agent.core.paths import APPLICATIONS_DIR
+
+ROOT = APPLICATIONS_DIR
 PATTERNS = ["cl_*.tex", "CL_*.tex", "CoverLetter*.tex", "cover*.tex", "Cover*.tex", "*_CoverLetter_*.tex"]
 WRITTEN_BY_ME = "% written-by: me"
 

@@ -9,7 +9,12 @@ set -euo pipefail
 fail=0
 paths=$(git diff --cached --name-only --diff-filter=ACMR)
 
-bad_paths=$(printf '%s\n' "$paths" | grep -E '^(data|logs)/|(^|/)\.env($|[^.])|\.env\.(local|prod)|\.(pdf|docx?|png|jpe?g|db)$' || true)
+# Personal folder from data/profile/paths.yaml (core/paths.py); its files never go into this repo.
+personal=
+[ -f data/profile/paths.yaml ] && personal=$(sed -n 's/^personal_dir:[[:space:]]*//p' data/profile/paths.yaml | sed 's/[[:space:]]*#.*//' | tr -d "\"'" | sed 's:/*$::')
+personal_re=${personal:+|^${personal//./\\.}/}
+
+bad_paths=$(printf '%s\n' "$paths" | grep -E "^(data|logs)/${personal_re}"'|(^|/)\.env($|[^.])|\.env\.(local|prod)|\.(pdf|docx?|png|jpe?g|db)$' || true)
 if [ -n "$bad_paths" ]; then
   echo "pre-commit: blocked files (personal data or binaries):"; printf '%s\n' "$bad_paths" | sed 's/^/  /'
   fail=1

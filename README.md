@@ -70,6 +70,39 @@ stages anything under `data/` or `logs/`, a `.env`, a PDF / Word / image / `.db`
 containing a string from `data/private_patterns.txt`. `git commit --no-verify` skips the hook, so
 don't use it here.
 
+## Personal folder in its own repo (optional)
+
+`info/`, `applications/` and `seen.db` are read from `data/` by default. To track them in a private
+repo of your own (e.g. as a git submodule), point the pipeline there in `data/profile/paths.yaml`:
+```yaml
+personal_dir: myPersonalRepo/data   # holds info/, applications/, seen.db
+```
+Everything else (`data/profile/`, `data/manual/`, `data/descriptions/`, ...) stays in `data/`.
+`python3 -m jobs_agent.core.paths` prints the folders in use; the pre-commit hook also blocks files under
+`personal_dir`. In the docs and skills, `data/info/`, `data/applications/` and `data/seen.db` then mean
+the same folders under `personal_dir` (the skills write it as `<personal>`).
+The rules in `.claude/settings.json` name `data/...`, so repeat the write rules for the new folder in
+`.claude/settings.local.json`:
+```json
+{
+  "permissions": {
+    "allow": [
+      "Read(myPersonalRepo/data/**)",
+      "Write(myPersonalRepo/data/applications/00_drafts/**)",
+      "Edit(myPersonalRepo/data/applications/00_drafts/**)",
+      "Write(myPersonalRepo/data/info/build/**)",
+      "Edit(myPersonalRepo/data/info/build/**)",
+      "Write(myPersonalRepo/data/info/application_patterns.md)",
+      "Write(myPersonalRepo/data/info/cl_paragraph_bank.md)"
+    ],
+    "ask": [
+      "Edit(myPersonalRepo/data/info/me_ai_master.md)",
+      "Write(myPersonalRepo/data/info/me_ai_master.md)"
+    ]
+  }
+}
+```
+
 # Industry or PhD (Track A / B)
 
 Every posting is one of two tracks, defined in `data/info/me_ai_master.md` §0:

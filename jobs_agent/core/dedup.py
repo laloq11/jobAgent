@@ -1,6 +1,6 @@
 """SQLite-backed local dedup before hitting Notion.
 
-Two keys, both in data/seen.db:
+Two keys, both in seen.db (core/paths.py):
 - seen_urls: the posting URL (per source).
 - seen_keys: normalised company + role (see posting_key), so the same PhD
   posted on EURAXESS, FindAPhD, CFD Online and jobs.ac.uk is inserted once.
@@ -16,7 +16,9 @@ import unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 
-DB_PATH = Path("data/seen.db")
+from jobs_agent.core.paths import SEEN_DB
+
+DB_PATH = SEEN_DB
 
 # (m/w/d), (f/m/x), (w/m/d), (m/f/div), (all genders), (gn*) ... and bare m/w/d.
 _GENDER_TAGS = re.compile(

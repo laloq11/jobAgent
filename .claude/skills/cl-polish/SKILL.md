@@ -7,11 +7,13 @@ argument-hint: "<draft folder>"
 
 # /cl-polish — light-touch polish of my own letter
 
+`<personal>` = `personal_dir` in `data/profile/paths.yaml` (file or key missing → `data`). It holds `info/`, `applications/` and `seen.db`; everything else stays in `data/`.
+
 I wrote this letter myself, on purpose: it has to read like me. Your job is an editor's proofread, not a rewrite.
 
 ## 1. Read
 - `<folder>/cl_<slug>.tex` (my text), `<folder>/cl_brief.md` (plan and requirements), first line of `<folder>/questions.md` (page_id, url).
-- `data/info/me_ai_master.md` §0–§14 — only to check facts, never as a source for new text.
+- `<personal>/info/me_ai_master.md` §0–§14 — only to check facts, never as a source for new text.
 - `.claude/skills/humanizer/SKILL.md` if it exists (a local skill, not part of this repo) — only as a checklist of AI-sounding patterns for step 4. If it does not exist, skip that check and say so in the report.
 
 ## 2. Is it written?
