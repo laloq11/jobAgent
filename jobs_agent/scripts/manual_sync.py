@@ -28,8 +28,11 @@ def main() -> None:
             log.info(f"{verb}{label}: {item}")
     for item in res.unmatched:
         log.warning(f"not linked: {item}")
+    for item in res.no_company:
+        log.warning(f"needs company: {item}")
     log.info(f"done | {verb}link={len(res.linked)} {verb}create={len(res.created)} "
-             f"{verb}move={len(res.moved)} {verb}refresh={len(res.refreshed)} unmatched={len(res.unmatched)}")
+             f"{verb}move={len(res.moved)} {verb}refresh={len(res.refreshed)} unmatched={len(res.unmatched)} "
+             f"needs_company={len(res.no_company)}")
 
 
 if __name__ == "__main__":

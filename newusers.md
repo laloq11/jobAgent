@@ -179,7 +179,9 @@ Edit the copies; the examples are only the starting point.
 - **Manual jobs** — `data/manual/*.txt` (free text, ideally with the posting
   link) and the Notes of `manual` rows. `scripts/manual_sync.py` (step 0a of
   `/jobs`, dry-run unless `--confirm`) matches files to rows by link, else by
-  `<company>_<role>` file name (duplicate-check comparison), creates a `manual`
+  `<company>_<role>` file name (duplicate-check comparison; a leading
+  `<date>_` is ignored, and in `<date>_<role>` names `/jobs` adds the company
+  from the posting text by renaming the file), creates a `manual`
   row when nothing matches and a link exists, moves Notes of `manual` rows into
   a file, writes `located on data/manual/<file>.txt` into Notes (appended for
   non-manual rows, whose key=value Notes `close_stale` reads), and copies the

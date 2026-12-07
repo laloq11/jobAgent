@@ -91,10 +91,40 @@ def test_creates_manual_row_when_nothing_matches(dirs):
 
 
 def test_reports_file_without_link_or_match(dirs):
-    (dirs / "nolink.txt").write_text("Some job\nno link here\n")
+    (dirs / "acme_some-job.txt").write_text("Some job\nno link here\n")
     repo = FakeRepo()
     res = manual.sync(repo, [], dirs, confirm=True)
-    assert res.unmatched and not repo.inserts and not repo.updates
+    assert res.unmatched and not res.no_company and not repo.inserts and not repo.updates
+
+
+def test_dated_file_names(dirs):
+    f = dirs / "20261207_acme_thermal-design-engineer.txt"
+    f.write_text(POSTING)
+    mf = manual.parse_file(f)
+    assert (mf.company, mf.roles[1]) == ("acme", "thermal design engineer")
+    g = dirs / "2026-12-07_thermalDesignEngineer.txt"
+    g.write_text(POSTING)
+    mf = manual.parse_file(g)
+    assert (mf.company, mf.roles[1]) == ("acme", "thermal Design Engineer")   # company from the link
+    rows = [page("p1", "ACME", "Thermal Design Engineer", source="manual")]
+    h = dirs / "20261207_acme_thermalDesignEngineer.txt"
+    h.write_text("Some title\nno link\n")
+    assert manual.match_row(manual.parse_file(h), rows, manual.NotionKeys(rows))["id"] == "p1"
+
+
+def test_file_without_company_is_left_for_the_ai(dirs):
+    (dirs / "20261207_seniorSimulationEngineer.txt").write_text("Senior Simulation Engineer\nno link\n")
+    (dirs / "20261208_cfdEngineer.txt").write_text("CFD Engineer\nhttps://www.linkedin.com/jobs/view/123\n")
+    repo = FakeRepo()
+    res = manual.sync(repo, [], dirs, confirm=True)
+    assert sorted(res.no_company) == sorted(str(p) for p in dirs.iterdir())
+    assert not res.unmatched and not repo.inserts and not repo.updates
+
+
+def test_company_from_url_skips_job_boards():
+    assert manual.company_from_url("https://www.linkedin.com/jobs/view/123") == ""
+    assert manual.company_from_url("https://de.indeed.com/viewjob?jk=1") == ""
+    assert manual.company_from_url("https://jobs.carrier.com/en/job/x/1") == "carrier"
 
 
 def test_moves_long_notes_of_manual_row_into_file(dirs):

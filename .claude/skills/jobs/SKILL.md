@@ -19,7 +19,11 @@ Record the start time: `date -u +%Y-%m-%dT%H:%M:%SZ` → `RUN_START`.
 ```
 python3 -m jobs_agent.scripts.manual_sync --confirm
 ```
-Links `data/manual/*.txt` files and long Notes of `manual` rows to their Notion rows (rules: `jobs_agent/pipeline/manual.py`); the text ends up in `data/descriptions/`, so step 2 reads it like any posting. Report the `done |` counts, and put every `not linked:` line in the final report as something I must fix (usually: add the posting link to the file, or name it `<company>_<role>.txt`).
+Links `data/manual/*.txt` files and long Notes of `manual` rows to their Notion rows (rules: `jobs_agent/pipeline/manual.py`); the text ends up in `data/descriptions/`, so step 2 reads it like any posting. File names may start with a date (`<date>_<company>_<role>.txt`, `<date>_<role>.txt`); keep it.
+
+For every `needs company: <path>` line: read the file and find the employer named in the posting text (e.g. "Mainspring is seeking ..."; a recruiter or job board is not the employer). Rename the file to `<date>_<company>_<role>.txt`, keeping its date prefix and role part, company in lowercase with hyphens (e.g. `20261207_mainspring_seniorSimulationEngineer.txt`). If the text names no employer, leave the file and report it. After renaming, run `manual_sync --confirm` once more.
+
+Report the `done |` counts, and put every remaining `not linked:` / `needs company:` line in the final report as something I must fix (usually: add the posting link to the file, or put the company in its name).
 
 ## 0b. PhD web search (only with `--phd-search`; uses subscription usage)
 Independent of the regular adapters: without `--phd-search`, do nothing from this step, and never run `phd_websearch.sh` or `--adapters websearch` on your own. Details: `jobs_agent/websearch/README.md`.

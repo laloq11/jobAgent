@@ -7,7 +7,12 @@ read it (pipeline/ingest.py: description_path).
 1. A .txt file in data/manual/ (free text; the posting link anywhere in it helps):
    matched to a Notion row by link, else by file name <company>_<role>.txt (or the first
    short line as role), with the same company / role comparison as the duplicate check.
+   A leading date is allowed and ignored: <date>_<company>_<role>.txt, or <date>_<role>.txt
+   (company then from the employer's link, never from a job board's). camelCase roles
+   are split (seniorSimulationEngineer → senior Simulation Engineer).
    No match → a new `manual` row (needs a link in the text; Notion rows need a url).
+   No company → listed in `no_company`: /jobs reads the posting and renames the file
+   <date>_<company>_<role>.txt (Python never guesses a company from the text).
 2. A `manual` row whose Notes hold text: the text moves to data/manual/<company>_<role>.txt,
    a short name (file_name: company max 2 words, role max 3 words).
 
@@ -35,6 +40,12 @@ _MARKER_RE = re.compile(r"located on (\S+\.txt)")
 _URL_RE = re.compile(r"https?://[^\s<>\"')\]]+")
 _ATS_HOSTS = ("myworkdayjobs.com", "greenhouse.io", "lever.co", "ashbyhq.com",
               "smartrecruiters.com", "personio.de", "personio.com", "recruitee.com", "workable.com")
+# Job boards: the host names the board, not the employer.
+_BOARD_HOSTS = ("linkedin.com", "indeed.com", "indeed.de", "stepstone.de", "stepstone.com", "glassdoor.com",
+                "glassdoor.de", "xing.com", "monster.com", "monster.de", "jobs.ch", "academicpositions.com",
+                "euraxess.ec.europa.eu", "adzuna.com", "adzuna.de", "welcometothejungle.com", "otta.com")
+_DATE_RE = re.compile(r"(?:19|20)\d{2}-?[01]\d-?[0-3]\d")
+_CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _HOST_SKIP = {"www", "jobs", "job", "careers", "career", "karriere", "apply", "boards", "job-boards", "en", "de"}
 
 
@@ -73,10 +84,13 @@ def file_name(company: str, role: str) -> str:
 
 def company_from_url(url: str) -> str:
     """Employer from the link: subdomain for ATS hosts (acme.wd5.myworkdayjobs.com → acme),
-    first path part for board hosts (boards.greenhouse.io/acme → acme), else the domain."""
+    first path part for board hosts (boards.greenhouse.io/acme → acme), "" for job boards
+    (linkedin.com, indeed.com, ...), else the domain."""
     s = urlsplit(url)
     host = s.netloc.lower().removeprefix("www.")
     labels = host.split(".")
+    if host.endswith(_BOARD_HOSTS):
+        return ""
     if host.endswith(_ATS_HOSTS):
         if labels[0] not in _HOST_SKIP:
             return labels[0]
@@ -84,6 +98,11 @@ def company_from_url(url: str) -> str:
         return path[0] if path else labels[0]
     named = [x for x in labels[:-1] if x not in _HOST_SKIP]
     return named[-1] if named else labels[0]
+
+
+def _words(name_part: str) -> str:
+    """File-name part to words: hyphens and camelCase become spaces."""
+    return " ".join(_CAMEL_RE.sub(" ", name_part.replace("-", " ")).split())
 
 
 @dataclass
@@ -101,13 +120,19 @@ def parse_file(path: Path) -> ManualFile:
     url = first_url(text)
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     content = [ln for ln in lines if not _URL_RE.fullmatch(ln)]
-    parts = path.stem.split("_")
-    company = parts[0].replace("-", " ") if len(parts) > 1 else (company_from_url(url) if url else "")
+    parts = [x for x in path.stem.split("_") if x]
+    dated = bool(parts) and _DATE_RE.fullmatch(parts[0]) is not None
+    if dated:
+        parts = parts[1:]
+    # Undated: <company>_<role>. Dated: <date>_<company>_<role> or <date>_<role>.
+    has_company = len(parts) > 1
+    company = _words(parts[0]) if has_company else (company_from_url(url) if url else "")
+    role_parts = parts[1:] if has_company else (parts if dated else [])
     roles = []
     if content and len(content[0]) <= 120:
         roles.append(content[0])
-    if len(parts) > 1:
-        roles.append(" ".join(parts[1:]).replace("-", " "))
+    if role_parts:
+        roles.append(_words(" ".join(role_parts)))
     location = content[1] if len(content) > 1 and len(content[1]) <= 60 else ""
     return ManualFile(path, text, url, company, roles, location)
 
@@ -133,6 +158,7 @@ class SyncResult:
     moved: list[str] = field(default_factory=list)
     refreshed: list[str] = field(default_factory=list)
     unmatched: list[str] = field(default_factory=list)
+    no_company: list[str] = field(default_factory=list)   # file paths: the AI adds the company
 
 
 def _label(page: dict) -> str:
@@ -198,9 +224,10 @@ def sync(repo, pages: list[dict], manual_dir: Path = MANUAL_DIR, confirm: bool =
             if confirm:
                 page_id = repo.insert(posting)
                 ingest.save_description(page_id, mf.text)
+        elif not mf.company:
+            res.no_company.append(str(f))
         else:
-            missing = "link" if not mf.url else "company (name the file <company>_<role>.txt)"
-            res.unmatched.append(f"{f.name}: no matching Notion row, and no {missing} to create one")
+            res.unmatched.append(f"{f.name}: no matching Notion row, and no link to create one")
 
     # Manual rows with text in Notes → move it into a file.
     taken = set(linked)
